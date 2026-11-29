@@ -363,6 +363,7 @@ gpu() {
     atp)    gpu_pods; python3 gpu/atp.py "$@" ;;                  # acceptance test: versions, topology, DCGM, HPL, NCCL, GDS
     compliance) gpu_pods; python3 gpu/atp.py --compliance "$@" ;;   # locked-version check only
     handover) gpu_pods; python3 gpu/handover.py "$@" ;;             # customer acceptance report (ATP + NetBox + Slurm gates)
+    vfio)   gpu_vfio "$@" ;;                                       # GPU passthrough to VMs (VFIO)
     fixtures) gpusim fixtures "${1:-gpu/faults}" ;;
     down)
       kubectl delete -f gpu/k8s/llm-train.yaml -f gpu/k8s/alerts.yaml -f gpu/k8s/dashboard.yaml --ignore-not-found
@@ -386,6 +387,7 @@ gpu() {
 ./lab.sh gpu handover [contract]   customer acceptance report: ATP vs contract SLA + handover gates (NetBox, cabling,
                                    tenant network, Slurm) -> gpu/reports/acceptance-*.md/.html (default gpu/contracts/acme-ai.json)
 ./lab.sh gpu fixtures [dir]        write every fault's outputs as text files (default gpu/faults)
+./lab.sh gpu vfio help             GPU passthrough to VMs: container vs VM mode, vfio-pci, IOMMU groups, libvirt, drills
 ./lab.sh gpu down                  remove the GPU layer
 The fake shell, faults and fixtures work without the cluster (state in gpu/state.json).
 EOF
@@ -395,6 +397,39 @@ EOF
 # ---- Simulated Ceph storage cluster: 6 KWOK storage nodes + cephsim (ceph-mgr metrics, fake ceph CLI) ------------
 # ceph-01..06, 4x 7.68 TB NVMe OSDs each (24 OSDs), 3 mons, CephFS 'ckpt' = llm-train's checkpoint store. See ceph/README.md.
 export CEPHSIM_STATE="$PWD/ceph/state.json"
+# GPU passthrough (VFIO): a node is in container mode (host NVIDIA driver, device plugin) or VM mode (vfio-pci,
+# KubeVirt-style sandbox plugin). Mode lives in gpu/state.json; the node label is what the GPU Operator acts on.
+vfiosim() { python3 gpu/vfiosim.py "$@"; }
+vfio_k8s() {        # apply the workload label, move pods off VM-mode nodes, resync allocatable
+  gpu_ready || return 0
+  local n want have
+  while read -r n want; do
+    have="$(kubectl get node "$n" -o jsonpath='{.metadata.labels.nvidia\.com/gpu\.workload\.config}' 2>/dev/null)"
+    [[ "$have" == "$want" || ( -z "$have" && "$want" == container ) ]] && continue
+    kubectl label node "$n" nvidia.com/gpu.workload.config="$want" --overwrite >/dev/null
+    if [[ $want == vm-passthrough ]]; then      # a mode change needs the node empty: its training pod goes Pending
+      kubectl delete pod -n ml -l app=llm-train --field-selector="spec.nodeName=$n" --wait=false >/dev/null 2>&1 || true
+    fi
+    echo "  $n: nvidia.com/gpu.workload.config=$want"
+  done < <(vfiosim k8s-label)
+  gpu_sync >/dev/null
+}
+gpu_vfio() {
+  local sub="${1:-help}"; shift || true
+  case $sub in
+    mode|add|drill|clear) vfiosim "$sub" "$@"; vfio_k8s ;;
+    status|show|host|vm|shell|faults|reveal) vfiosim "$sub" "$@" ;;
+    *) cat <<'EOF'
+./lab.sh gpu vfio status                 per node: container or VM mode, GPU driver (nvidia / vfio-pci), VM, what k8s sees
+./lab.sh gpu vfio mode <node> vm|container   switch a node (relabels it for the GPU Operator, moves its pod, syncs allocatable)
+./lab.sh gpu vfio host <node> '<cmd>'    hypervisor host: lspci -nnk, iommu-groups, dmesg, virsh list|start|dumpxml, lsmod, racadm
+./lab.sh gpu vfio vm <node> '<cmd>'      inside the guest: nvidia-smi, lspci, dmesg, systemctl status nvidia-fabricmanager, NCCL -g 8
+./lab.sh gpu vfio shell <node>           interactive host shell; 'virsh console tenant-vm-01' enters the guest
+./lab.sh gpu vfio faults | drill [level] | add <type> <node> | reveal | clear
+EOF
+  esac
+}
+
 cephsim() { python3 ceph/cephsim.py "$@"; }
 ceph_ready() { cluster_up && kubectl get ns ceph-sim >/dev/null 2>&1; }
 

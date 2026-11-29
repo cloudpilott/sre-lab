@@ -334,7 +334,17 @@ def run_node(st, node, L, T, steps):
     res, timing, dcgm_ver = {}, {}, None
     for step, cost, _ in steps:
         t0 = time.time()
-        out = CHECKS[step](st, node, L, T)
+        if gs.vfio_mode(st, node) == "vm":
+            out = result("ERROR", "VM passthrough mode", [("lspci -nnk | grep 'in use'", ["Kernel driver in use: vfio-pci"])],
+                         "node is in VM passthrough mode (GPUs on vfio-pci, no host driver): run the ATP in container mode, "
+                         "or inside the guest")
+            out = (out, None) if step in ("versions", "dcgm") else out
+        else:
+            try:
+                out = CHECKS[step](st, node, L, T)
+            except (AttributeError, IndexError, ValueError, KeyError) as e:   # tool output we couldn't parse
+                out = result("ERROR", "unparseable output", [], "%s: could not parse the tool output (%s)" % (step, e))
+                out = (out, None) if step in ("versions", "dcgm") else out
         if step == "versions":
             out, _ = out
         if step == "dcgm":

@@ -104,6 +104,7 @@ Fabric Manager, CUDA, DCGM, VBIOS, DOCA-OFED, HCA firmware, GDS, BIOS, iDRAC). P
 ./lab.sh gpu compliance    # locked-version check only (~1-2 min modelled)
 ./lab.sh gpu atp           # full ATP -> gpu/reports/atp-<time>.md + .json + .prom; exit 1 on any defect
 ./lab.sh gpu handover      # customer acceptance report (see below)
+./lab.sh gpu vfio help     # GPU passthrough: put a node in VM mode (vfio-pci, libvirt guest), 6 drills
 ```
 Drills: EXERCISES.md level 7.
 

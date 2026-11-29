@@ -1015,7 +1015,7 @@ def node_versions(s, node):
         t = f["type"]
         if t == "fw-drift":
             v["hca_fw"][f["target"]] = CX7_FW_OLD
-        elif t == "fm-mismatch":
+        elif t == "fm-mismatch" and not f.get("fabric_only"):
             v["driver"] = DRIVER_NEW                   # Fabric Manager stays on the locked version
         elif t == "gds-compat":
             v["kernel"], v["nvidia_fs"] = KERNEL_NEW, None
@@ -1401,6 +1401,14 @@ def run_one(s, node, line, now=None):
     cmd, args = stages[0][0], stages[0][1:]
     if cmd in ("sudo",) and args:
         cmd, args = args[0], args[1:]
+    if vfio_mode(s, node) == "vm" and (
+            cmd in ("nvidia-smi", "dcgmi", "nvbandwidth", "hpl.sh", "hpl", "xhpl", "gdsio", "gdscheck") or "all_reduce_perf" in line):
+        out = ("NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest "
+               "NVIDIA driver is installed and running.\n(%s is in VM passthrough mode: its GPUs are bound to vfio-pci. "
+               "See ./lab.sh gpu vfio status)\n" % node)
+        for st in stages[1:]:
+            out = pipe(out, st)
+        return out
     if "all_reduce_perf" in line:
         out = cmd_nccl(s, node, now, args)
     elif cmd in ("uname", "cat", "ofed_info", "flint", "dmidecode", "racadm", "nv-fabricmanager", "systemctl", "lsmod", "gdscheck"):
@@ -1538,12 +1546,26 @@ def add_fault(s, ftype, node, target=None, since=None):
     return f
 
 
+def vfio_mode(s, node):
+    """container (default) or vm: VM passthrough mode is managed by gpu/vfiosim.py."""
+    return ((s.get("vfio") or {}).get(node) or {}).get("mode", "container")
+
+
 def status_patch(s, node, now=None):
     now = now or time.time()
     gpus = sum(1 for g in range(NGPU) if gpu_state(s, node, g, now)["present"])
     ibs = sum(1 for p in range(NGPU) if port_state(s, node, p, now)["state"] == 4 or has(s, node, "ib-flap", p))
     cap = {"cpu": "224", "memory": "2113412748Ki", "ephemeral-storage": "30Ti", "pods": "110",
            "nvidia.com/gpu": "8", "rdma/ib": "8", "hugepages-1Gi": "0", "hugepages-2Mi": "0"}
+    passthrough = "0"
+    if vfio_mode(s, node) == "vm":
+        # the GPU Operator swaps the device plugin for the sandbox (VFIO) plugin: whole GPUs for KubeVirt VMs only.
+        # stale-plugin fault: someone bound vfio-pci by hand, the old plugin still advertises nvidia.com/gpu.
+        if any(f["node"] == node and f["type"] == "stale-plugin" for f in s.get("vfio_faults", [])):
+            pass                                      # Operator never switched: old plugin, no sandbox plugin
+        else:
+            passthrough, gpus = "8", 0
+    cap["nvidia.com/GH100_H100_SXM5_80GB"] = passthrough
     alloc = dict(cap, **{"cpu": "220", "memory": "2097152000Ki", "nvidia.com/gpu": str(gpus), "rdma/ib": str(ibs)})
     return {"status": {"capacity": cap, "allocatable": alloc,
                        "nodeInfo": {"architecture": "amd64", "operatingSystem": "linux", "osImage": "Ubuntu 24.04.3 LTS",

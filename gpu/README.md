@@ -81,6 +81,23 @@ It also checks the handover gates in NetBox (`netbox/sot.py`: data valid, cablin
 in Slurm (`slurm/slurmsim.py`: nodes idle, no drains). Output: `gpu/reports/acceptance-<tenant>-<time>.md` + `.html`. Any failed
 gate makes it a DRAFT and exits 1. The internal ATP report is the evidence. The acceptance report is what the customer signs.
 
+## GPU passthrough to VMs (`vfiosim.py`)
+`./lab.sh gpu vfio` puts a node into **VM mode**: the host binds its 8 GPUs and 4 NVSwitches to `vfio-pci` instead of the
+NVIDIA driver, and libvirt passes them to `tenant-vm-01`, whose own driver and Fabric Manager drive them. In VM mode the
+host `nvidia-smi` fails (that's correct), the ATP refuses the node, and Kubernetes sees `nvidia.com/gpu: 0` plus
+`nvidia.com/GH100_H100_SXM5_80GB: 8` (the GPU Operator's sandbox plugin for KubeVirt), driven by the node label
+`nvidia.com/gpu.workload.config`.
+
+```bash
+./lab.sh gpu vfio mode h100-08 vm        # relabel, move the training pod off, sync allocatable
+./lab.sh gpu vfio status                 # mode, driver binding, VM, what Kubernetes sees, per node
+./lab.sh gpu vfio host h100-08 'lspci -nnk -s 18:00.0'      # Kernel driver in use: vfio-pci
+./lab.sh gpu vfio vm h100-08 'nvidia-smi'                   # the same GPUs, inside the guest
+./lab.sh gpu vfio drill                  # iommu-off, group-shared, driver-grab, partial-fabric, bar-mmio, stale-plugin
+./lab.sh gpu vfio mode h100-08 container
+```
+Runbook: `runbooks/gpu-passthrough.md`. Drills: EXERCISES.md level 9.
+
 ## Offline study
 `gpu/faults/<NN-type>/` holds every tool's output for each fault on `h100-03` GPU/HCA 5, 25 min after onset, plus
 a `README.md` with the ticket and a hidden answer. Diff any of them against `00-healthy/`. Regenerate with `./lab.sh gpu fixtures`.
