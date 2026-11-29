@@ -1,7 +1,8 @@
 # The Dell fleet the simulators stand in for: 8x PowerEdge XE9680 (8x H100 each) and 6x R760xd (Ceph).
 # Greenfield flow: enroll (MAAS powers the box on over iDRAC Redfish, PXE-boots it, commissions it,
 # runs the hardware tests) -> Ready -> allocate by pool/tags -> deploy Ubuntu -> cloud-init -> Ansible.
-# The MACs and iDRAC IPs come from the rack/cabling sheet; here they are generated placeholders.
+# The MACs, iDRAC IPs and racks come from the source of truth: ./lab.sh netbox render writes them to
+# fleet.auto.tfvars.json (var.fleet_inventory). Without that file the generated placeholders below are used.
 locals {
   racks = ["a", "b", "c"]
 
@@ -27,7 +28,7 @@ locals {
       ip    = cidrhost(var.networks.ceph_public.cidr, 100 + i)
     }
   }
-  fleet = merge(local.gpu_nodes, local.storage_nodes)
+  fleet = length(var.fleet_inventory) > 0 ? var.fleet_inventory : merge(local.gpu_nodes, local.storage_nodes)
 }
 
 resource "maas_machine" "fleet" {

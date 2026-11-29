@@ -109,3 +109,17 @@ variable "ssh_public_key" {
   type        = string
   default     = ""
 }
+
+variable "fleet_inventory" {
+  description = "Servers to enroll, rendered from NetBox (netbox/sot.json) by ./lab.sh netbox render into fleet.auto.tfvars.json."
+  type = map(object({
+    role  = string
+    model = string
+    pool  = string
+    rack  = string
+    idrac = string
+    mac   = string
+    ip    = string
+  }))
+  default = {}
+}

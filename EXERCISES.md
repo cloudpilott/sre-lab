@@ -100,6 +100,28 @@ Reference: `gpu/README.md` → *Acceptance testing*. Files: `gpu/locked-versions
 45. **Handover pack.** Combine an ATP report, the `nccl` cluster result and the as-built versions into a one-page handover note for Operations,
     with open defects, owners and the hypercare plan.
 
+## Level 8 — Source of truth, Slurm and customer handover
+References: `netbox/README.md`, `slurm/README.md`, `gpu/README.md` → *Customer acceptance report*.
+46. **Follow one MAC.** Pick `h100-05` in `./lab.sh netbox show h100-05`. Find its eno1 MAC in every place it's rendered to
+    (`terraform/maas/fleet.auto.tfvars.json`, the leaf config, the inventory). What breaks, and where, if someone edits the
+    tfvars by hand instead of NetBox?
+47. **Onboard a customer.** Assign `h100-[01-04]` to `acme-ai`, render, and read `./lab.sh netbox plan` line by line: which switch
+    ports change, and why do 32 HCAs join a PKey? Apply it. Then unassign and see the plan reverse.
+48. **Cabling drills.** `./lab.sh netbox drill` until you've seen all four. For `miscable`, explain why `ibstat` and the ATP's
+    IB check both pass, and why a rail-optimized fabric still suffers.
+49. **Read the scheduler.** `./lab.sh slurm demo`, then explain every column of `squeue` and `sinfo`, and why the HPL job landed
+    on the node it did. Read `cat slurm-<id>.out` for each job.
+50. **Same symptom, two causes.** `./lab.sh slurm add gres-conf h100-03`, then separately `./lab.sh gpu fault xid79 h100-03`.
+    `sinfo -R` says the same thing both times. What one command on the node tells them apart, and why does each need a
+    manual `state=resume` after the fix?
+51. **Slurm drills.** `./lab.sh slurm drill 3` until you've seen every fault. For each, write which log or command gave
+    the answer away, and the line you'd add to the maintenance checklist.
+52. **What health checks can't see.** Run the `thermal` drill. Why does NHC leave the node in service, and which tool would
+    have caught it before the customer did?
+53. **Ship it.** On a fresh lab run `./lab.sh gpu handover`: it's a DRAFT. Make every gate pass without editing the report
+    script, then read the customer report as if you were the customer. Now inject `pcie-downtrain` and regenerate. What does
+    the customer see, what is billed, and what goes in the exception plan?
+
 ## Postmortem template
 ```
 Title / date / severity

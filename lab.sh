@@ -362,6 +362,7 @@ gpu() {
     nccl)   gpu_pods; gpusim run h100-01 all_reduce_perf -b 1M -e 8G -f 4 -g 1 ;;
     atp)    gpu_pods; python3 gpu/atp.py "$@" ;;                  # acceptance test: versions, topology, DCGM, HPL, NCCL, GDS
     compliance) gpu_pods; python3 gpu/atp.py --compliance "$@" ;;   # locked-version check only
+    handover) gpu_pods; python3 gpu/handover.py "$@" ;;             # customer acceptance report (ATP + NetBox + Slurm gates)
     fixtures) gpusim fixtures "${1:-gpu/faults}" ;;
     down)
       kubectl delete -f gpu/k8s/llm-train.yaml -f gpu/k8s/alerts.yaml -f gpu/k8s/dashboard.yaml --ignore-not-found
@@ -382,6 +383,8 @@ gpu() {
 ./lab.sh gpu atp [node...]         acceptance test (ATP): locked versions, topology, PCIe, ECC, IB, DCGM r3,
                                    nvbandwidth, NCCL, HPL, GDS -> timed report in gpu/reports/ (exit 1 on defects)
 ./lab.sh gpu compliance [node...]  locked-version compliance only (gpu/locked-versions.json)
+./lab.sh gpu handover [contract]   customer acceptance report: ATP vs contract SLA + handover gates (NetBox, cabling,
+                                   tenant network, Slurm) -> gpu/reports/acceptance-*.md/.html (default gpu/contracts/acme-ai.json)
 ./lab.sh gpu fixtures [dir]        write every fault's outputs as text files (default gpu/faults)
 ./lab.sh gpu down                  remove the GPU layer
 The fake shell, faults and fixtures work without the cluster (state in gpu/state.json).
@@ -460,6 +463,51 @@ ceph() {
 ./lab.sh ceph down                 remove the Ceph layer
 The fake shell, faults and fixtures work without the cluster (state in ceph/state.json).
 EOH
+  esac
+}
+
+# ---- Slurm (simulated) on the 8 GPU nodes -------------------------------------------
+# The same h100-01..08 seen through Slurm: GPU faults from ./lab.sh gpu show up as drained nodes, plus
+# Slurm's own faults (slurmd, MUNGE, gres.conf, partitions, reservations, unkillable jobs). No VM, no RAM.
+slurmsim() { python3 slurm/slurmsim.py "$@"; }
+
+slurm() {
+  local cmd="${1:-help}"; shift || true
+  case $cmd in
+    run)    [[ $# -ge 1 ]] || die "usage: ./lab.sh slurm run '<command>'   e.g. ./lab.sh slurm run 'sinfo -R'"
+            slurmsim run "$*" ;;
+    shell)  slurmsim shell ;;
+    drill|clear)                                 # a drill can inject a GPU fault: push it to the cluster too
+            slurmsim "$cmd" "$@"; if gpu_ready; then gpu_sync >/dev/null; fi ;;
+    faults|reveal|show|add|demo|render) slurmsim "$cmd" "$@" ;;
+    *) cat <<'EOF'
+./lab.sh slurm shell              login-node shell: sinfo, squeue, sbatch, srun, scontrol, sacct, scancel, ssh <node> ...
+./lab.sh slurm run '<cmd>'        one command, e.g. 'sinfo -R' or 'sbatch slurm/jobs/nccl-2node.sbatch'
+./lab.sh slurm demo               submit a sample workload (training job, 2-node NCCL, HPL)
+./lab.sh slurm faults             Slurm fault types (+ GPU faults a drill can inject)
+./lab.sh slurm drill [level 1-3]  hidden fault + a customer ticket       ./lab.sh slurm reveal | show | clear
+./lab.sh slurm add <type> [node]  inject a specific Slurm fault
+./lab.sh slurm render [dir]       write slurm.conf, gres.conf, topology.conf, cgroup.conf, nhc.conf (default slurm/etc)
+Job run times are compressed 30x (a 9-minute HPL finishes in ~18 s). State: slurm/state.json.
+EOF
+  esac
+}
+
+# ---- NetBox-style source of truth -> MAAS (Terraform), switch configs, Netris intent, Slurm topology --
+netbox() {
+  local cmd="${1:-help}"; shift || true
+  case $cmd in
+    validate|render|plan|apply|cabling|assign|unassign|show|faults|drill|reveal|clear|add|seed) python3 netbox/sot.py "$cmd" "$@" ;;
+    *) cat <<'EOF'
+./lab.sh netbox validate          check the source of truth (netbox/sot.json): IPs, MACs, cables, rail-optimized IB cabling
+./lab.sh netbox render            generate configs: terraform/maas/fleet.auto.tfvars.json, netbox/out/{netris.json,
+                                  switches/*.nvue, topology.conf, inventory.ini}
+./lab.sh netbox plan | apply      diff / push the network intent (switch ports, tenant V-Nets, IB partitions)
+./lab.sh netbox cabling [-v]      compare NetBox cabling with what devices see (LLDP, ibnetdiscover, Redfish MACs)
+./lab.sh netbox assign <tenant> <nodes> | unassign <nodes>     e.g. assign acme-ai 'h100-[01-08]'
+./lab.sh netbox show <device>     rack, serial, interfaces, cables, IPs
+./lab.sh netbox faults | drill [level] | add <type> [node] | reveal | clear
+EOF
   esac
 }
 
@@ -586,6 +634,8 @@ help() {
 ./lab.sh gpu help         simulated 8x H100 fleet: GPU / InfiniBand fault drills
 ./lab.sh ceph help        simulated Ceph storage cluster (24 OSDs): storage fault drills
 ./lab.sh maas help        bare-metal provisioning layer: MAAS controller VM driven by Terraform
+./lab.sh netbox help      source of truth (NetBox-style): renders MAAS fleet, switch configs, tenant networks
+./lab.sh slurm help       simulated Slurm on the 8 GPU nodes: scheduler / node-health drills
 EOF
 }
 

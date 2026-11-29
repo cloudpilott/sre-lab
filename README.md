@@ -3,7 +3,9 @@
 A 3-node Kubernetes (k3s) cluster in Ubuntu VMs on your Mac, plus a working SRE toolchain:
 metrics, logs, dashboards, SLOs with burn-rate alerts, chaos engineering and load testing. On top: a simulated
 8x H100 GPU fleet and 24-OSD Ceph cluster for fault drills, GPU acceptance testing (ATP) against a locked build
-standard, and a real MAAS controller driven by Terraform for bare-metal provisioning.
+standard, and a real MAAS controller driven by Terraform for bare-metal provisioning. Around those: a NetBox-style
+source of truth that renders the MAAS fleet, switch and tenant-network configs, a simulated Slurm cluster on the GPU
+nodes, and a customer acceptance report that only goes out when every handover gate passes.
 
 ![Architecture: Mac host, Multipass VMs (k3s + MAAS), k3s workloads, the simulated GPU and Ceph fleets, and the Dell fleet modelled in Terraform](docs/architecture.png)
 
@@ -58,9 +60,11 @@ dashboards/            Grafana dashboards as ConfigMaps
 chaos/                 Chaos Mesh experiments
 load/                  k6 scripts
 runbooks/              alert runbooks
-gpu/                   simulated H100 fleet: gpusim.py, atp.py (acceptance tests), locked versions, thresholds, fixtures
+gpu/                   simulated H100 fleet: gpusim.py, atp.py (acceptance tests), handover.py (customer report), contracts/
 ceph/                  simulated Ceph storage cluster: cephsim.py, k8s manifests, fault fixtures
 maas/                  MAAS controller VM bootstrap + README
+netbox/                source of truth (sot.json) + sot.py: validate, render, plan/apply, cabling check; out/ = generated
+slurm/                 simulated Slurm on the GPU nodes: slurmsim.py, job scripts, rendered configs (etc/)
 terraform/maas/        Terraform for MAAS: settings, zones, pools, network plan, tags, Dell fleet
 docs/                  architecture diagram (make_architecture.py -> .svg -> .png)
 EXERCISES.md           guided SRE drills
@@ -99,8 +103,24 @@ Fabric Manager, CUDA, DCGM, VBIOS, DOCA-OFED, HCA firmware, GDS, BIOS, iDRAC). P
 ./lab.sh gpu fault pcie-downtrain h100-02 3   # deployment faults: fw-drift, fm-mismatch, pcie-downtrain, gds-compat
 ./lab.sh gpu compliance    # locked-version check only (~1-2 min modelled)
 ./lab.sh gpu atp           # full ATP -> gpu/reports/atp-<time>.md + .json + .prom; exit 1 on any defect
+./lab.sh gpu handover      # customer acceptance report (see below)
 ```
 Drills: EXERCISES.md level 7.
+
+### Customer handover: the acceptance report
+The ATP tells engineers whether every node is healthy. The customer wants to know whether they got what they ordered.
+`gpu/handover.py` compares the ATP with the contract SLA in `gpu/contracts/acme-ai.json` (an example order) and checks the
+handover gates: build standard, NetBox data valid, cabling matches NetBox, every node in the customer's tenant, tenant
+V-Net and IB partition applied, Slurm nodes idle with no drains. It writes `gpu/reports/acceptance-<tenant>-<time>.md`
+and `.html` (print to PDF): contract-vs-measured table, per-node results with serials and rack positions, exceptions,
+the customer's network/access details, support, and the sign-off block. If any gate fails, it's marked **DRAFT** and
+exits 1.
+
+```bash
+./lab.sh gpu handover                                   # on a fresh lab: NOT READY (the tenant isn't onboarded yet)
+./lab.sh netbox assign acme-ai 'h100-[01-08]' && ./lab.sh netbox render && ./lab.sh netbox plan && ./lab.sh netbox apply
+./lab.sh gpu handover                                   # READY: send for signature
+```
 
 ## Simulated Ceph storage (6 hosts, 24 NVMe OSDs)
 Six fake storage hosts join the cluster through KWOK (no real Ceph: that needs 3-4 GB more RAM). An exporter serves
@@ -132,6 +152,30 @@ brew install hashicorp/tap/terraform
 ./lab.sh maas status        # API, image import, machines;  ./lab.sh maas ui for the web UI
 ```
 Known limit: MAAS can't store the k3s nodes' hardware inventory (flannel/cni0 nested subnets). Details: `maas/README.md`.
+
+## Source of truth: NetBox → MAAS, switches, tenant networks
+`netbox/sot.json` holds the DC in NetBox's data model: racks, the 14 servers with serials and rack units, every interface
+(MACs, IB GUIDs), every cable, VLANs, prefixes, IPs and tenants. `./lab.sh netbox render` generates the configs from it:
+the MAAS fleet for Terraform (`terraform/maas/fleet.auto.tfvars.json`), leaf switch port configs, a Netris-style tenant
+network intent (V-Net + InfiniBand PKey), Slurm's `topology.conf` and an Ansible inventory. `cabling` compares NetBox with
+what the devices report (LLDP, ibnetdiscover, Redfish MACs). No NetBox server needed. Details: `netbox/README.md`.
+
+```bash
+./lab.sh netbox validate && ./lab.sh netbox render && ./lab.sh netbox plan
+./lab.sh netbox cabling          # miscabling, wrong ports, changed MACs
+./lab.sh netbox drill            # cabling / data drills
+```
+
+## Simulated Slurm (same GPU nodes)
+The 8 H100 nodes as a Slurm cluster: `sinfo`, `squeue`, `sbatch`, `srun`, `scontrol`, `sacct`, plus `ssh <node>` into
+slurmd, chrony and the gpusim tools. GPU faults reach Slurm the real way (`gres/gpu` count drains, NHC drains), and Slurm's
+own faults are drills: slurmd down, MUNGE clock skew, stale gres.conf, unkillable jobs, partition down, stale maintenance
+reservation. Uses no extra RAM. Details: `slurm/README.md`.
+
+```bash
+./lab.sh slurm shell             # [root@login-01 ~]# sinfo -R; sbatch slurm/jobs/nccl-2node.sbatch; squeue
+./lab.sh slurm drill             # ticket from a customer's point of view
+```
 
 ## OpenStack all-in-one (alternative to the k3s lab)
 OpenStack 2026.2 via Kolla-Ansible in a 4th VM, `os-aio` (4 vCPU / 10 GB). Run it **instead of** k3s, not beside it.
