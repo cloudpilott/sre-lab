@@ -122,6 +122,20 @@ References: `netbox/README.md`, `slurm/README.md`, `gpu/README.md` → *Customer
     script, then read the customer report as if you were the customer. Now inject `pcie-downtrain` and regenerate. What does
     the customer see, what is billed, and what goes in the exception plan?
 
+## Level 9 — GPU passthrough to VMs (`./lab.sh gpu vfio`)
+Reference: `runbooks/gpu-passthrough.md`, `gpu/README.md` → *GPU passthrough*.
+54. **Two paths.** Put `h100-08` in VM mode. Compare `lspci -nnk -s 18:00.0` on h100-08 and on h100-07, then `nvidia-smi` on
+    the host and inside the VM. Draw both paths from the GPU to the workload, naming every driver and component.
+55. **What Kubernetes sees.** With the cluster up, run `./lab.sh gpu vfio status` and `kubectl describe node h100-08`. Which
+    resource replaced `nvidia.com/gpu`, who would request it, and where did the `llm-train` pod from that node go?
+56. **Read the VM.** `virsh dumpxml tenant-vm-01` on the host: why 12 hostdevs and not 8, why NUMA cells, and what the
+    `-fw_cfg` line is for.
+57. **Passthrough drills.** `./lab.sh gpu vfio drill` until you've seen all six. For each, the first command that gave it away.
+58. **Why not the override?** In `group-shared`, someone suggests `pcie_acs_override=downstream,multifunction`. Write the
+    reply: what it does, and why a multi-tenant GPU cloud must not use it.
+59. **The mode-change SOP.** Write the steps to take a node from container to VM mode and back with no failed customer pods:
+    drain, label, verify (host and Kubernetes), start the VM, accept it (what do you run inside the guest?), hand over.
+
 ## Postmortem template
 ```
 Title / date / severity
