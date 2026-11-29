@@ -1,0 +1,24 @@
+{
+  "_comment": "GENERATED from netbox/sot.json: Netris-style intent (V-Nets on the Ethernet leafs, IB partitions for UFM).",
+  "vnets": [
+    {
+      "name": "acme-ai-frontend",
+      "tenant": "acme-ai",
+      "vxlan_vni": 10101,
+      "vlan_id": 3101,
+      "gateway": "10.101.0.1/24",
+      "state": "empty",
+      "ports": []
+    }
+  ],
+  "ib_partitions": [
+    {
+      "name": "acme-ai-compute",
+      "tenant": "acme-ai",
+      "pkey": "0x8101",
+      "membership": "full",
+      "ipoib": false,
+      "members": []
+    }
+  ]
+}

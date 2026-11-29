@@ -1,0 +1,29 @@
+{
+  "_comment": "Example customer order (fictional). The SLA figures are what the contract promises, so they sit below the internal ATP thresholds (gpu/atp-thresholds.json): internal targets carry margin.",
+  "customer": "Acme AI",
+  "tenant": "acme-ai",
+  "order": "SO-2026-0417",
+  "service": "slurm",
+  "cluster": "dc1-h100",
+  "nodes": "h100-[01-08]",
+  "acceptance_window_business_days": 5,
+  "sla": {
+    "gpus_per_node": 8,
+    "nccl_node_busbw_gbps_min": 430,
+    "nccl_cluster_busbw_gbps_min": 170,
+    "hpl_tflops_per_node_min": 370,
+    "gds_read_gibs_per_gpu_min": 4.5,
+    "ib_rate_gbps": 400
+  },
+  "access": {
+    "login": "login-01.dc1.lab (SSH, keys from the customer's IdP group acme-ai-admins)",
+    "partition": "gpu (8 nodes, exclusive, MaxTime 2 days)",
+    "storage": "/mnt/vast (GPUDirect Storage enabled)",
+    "portal": "self-service portal: tenant acme-ai"
+  },
+  "support": {
+    "contact": "support@example.com",
+    "severity_1": "24x7 phone bridge, 30 min response",
+    "status_page": "status.example.com"
+  }
+}

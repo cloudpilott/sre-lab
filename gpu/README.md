@@ -74,6 +74,13 @@ The simulator answers instantly, so step durations are modelled on real run time
 ./lab.sh gpu atp h100-02 h100-04       # just the reworked nodes
 ```
 
+## Customer acceptance report (`handover.py`)
+`./lab.sh gpu handover [gpu/contracts/<customer>.json]` runs the ATP (or reuses one with `--atp <json>`) and compares it
+with the contract SLA. The contract figures sit below the internal ATP thresholds, because internal targets carry margin.
+It also checks the handover gates in NetBox (`netbox/sot.py`: data valid, cabling, tenant assigned and applied) and
+in Slurm (`slurm/slurmsim.py`: nodes idle, no drains). Output: `gpu/reports/acceptance-<tenant>-<time>.md` + `.html`. Any failed
+gate makes it a DRAFT and exits 1. The internal ATP report is the evidence. The acceptance report is what the customer signs.
+
 ## Offline study
 `gpu/faults/<NN-type>/` holds every tool's output for each fault on `h100-03` GPU/HCA 5, 25 min after onset, plus
 a `README.md` with the ticket and a hidden answer. Diff any of them against `00-healthy/`. Regenerate with `./lab.sh gpu fixtures`.
