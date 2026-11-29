@@ -3,12 +3,12 @@
 
     python3 docs/make_architecture.py
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars \
-        --force-device-scale-factor=1.5 --window-size=1600,1250 --screenshot=docs/architecture.png "file://$PWD/docs/architecture.svg"
+        --force-device-scale-factor=1.5 --window-size=1600,1470 --screenshot=docs/architecture.png "file://$PWD/docs/architecture.svg"
 """
 import os
 from xml.sax.saxutils import escape
 
-W, H = 1600, 1250
+W, H = 1600, 1470
 FONT = "Helvetica Neue, Helvetica, Arial, sans-serif"
 MONO = "Menlo, SF Mono, Consolas, monospace"
 
@@ -20,6 +20,7 @@ C = dict(
     stop="#9ca3af", stop_bg="#f3f4f6",
     fault="#dc2626", data="#ea580c", read="#6b7280",
     plan="#0d9488", plan_bg="#f0fdfa",
+    tool="#475569", tool_bg="#f1f5f9",
 )
 
 out = []
@@ -69,24 +70,24 @@ def layer(y, h, title):
 # --------------------------------------------------------------------------------------------------------------
 out.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, H, W, H))
 out.append("<defs>")
-for col in (C["real"], C["fault"], C["data"], C["read"], C["gpu"], C["plan"]):
+for col in (C["real"], C["fault"], C["data"], C["read"], C["gpu"], C["plan"], C["tool"]):
     out.append('<marker id="h-%s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
                '<path d="M0 0 L10 5 L0 10 z" fill="%s"/></marker>' % (col.strip("#"), col))
 out.append("</defs>")
 out.append('<rect width="100%" height="100%" fill="#ffffff"/>')
 text(20, 38, "Home SRE Lab", 24, "bold")
-text(205, 38, "k3s on a 16 GB Mac: simulated 8x H100 fleet + 24-OSD Ceph, GPU acceptance testing, MAAS + Terraform provisioning", 14, color=C["muted"])
+text(205, 38, "k3s on a 16 GB Mac: simulated H100 + Ceph fleets, ATP, MAAS + Terraform, NetBox source of truth, Slurm, customer handover", 14, color=C["muted"])
 
 # ---- Layer 1: host ------------------------------------------------------------------------------------------
 layer(55, 175, "LAYER 1 — Host: MacBook Pro M2, 16 GB RAM (k3s VMs 11 GB + maas VM 4 GB: stop maas when idle)")
-box(40, 95, 200, 110, "Control & CLI", ["lab.sh (control script)", "kubectl · helm · k9s · k6", "gpu/atp.py → ATP reports"],
+box(40, 95, 200, 110, "Control & CLI", ["lab.sh (control script)", "kubectl · helm · k9s · k6", "atp.py · handover.py"],
     size=11.5, lh=15)
-box(300, 95, 220, 110, "Fault state (JSON files)", ["gpu/state.json", "ceph/state.json", "source of truth for", "metrics + shells"],
+box(300, 95, 220, 110, "Fault state (JSON files)", ["gpu · ceph · slurm · netbox", "/state.json: source of truth", "for metrics, shells and", "the Slurm / cabling views"],
     size=11.5, lh=15)
 box(550, 95, 250, 110, "Fake node shells (on the Mac)",
     ["gpusim: nvidia-smi, dcgmi, ibstat,", "  hpl, nvbandwidth, gdsio, flint",
      "cephsim: ceph, rados, smartctl,", "  journalctl, chronyc, ip, ping"], size=11.5, lh=15)
-box(820, 95, 170, 110, "Terraform", ["terraform/maas", "network · zones", "pools · tags", "Dell fleet (plan)"], size=11.5, lh=15)
+box(820, 95, 170, 110, "Terraform", ["terraform/maas", "network · zones", "pools · tags", "fleet from NetBox"], size=11.5, lh=15)
 box(1010, 95, 210, 110, "Browser", ["Grafana · Prometheus", "Alertmanager · MAAS UI", "via nip.io / :5240"])
 
 path([(240, 150), (298, 150)], C["fault"], dash=True, label="drill / fault\n/ clear", lx=269, ly=128, lanchor="middle")
@@ -223,19 +224,45 @@ box(780, 1078, 440, 138, "MAAS network plan (terraform/maas/network.tf)",
 # maas VM -> the modelled fleet, down the corridor between the layers and the side panel
 path([(960, 338), (960, 345), (1249, 345), (1249, 1147), (1222, 1147)], C["plan"], dash=True)
 
+# ---- Layer 6: delivery tooling (runs on the Mac, no VM) -------------------------------------------------
+layer(1250, 200, "LAYER 6 — Delivery: source of truth, Slurm, customer handover (on the Mac)")
+box(40, 1288, 262, 126, "NetBox source of truth",
+    ["netbox/sot.json: racks, 14 servers,", "interfaces, MACs, IB GUIDs,", "106 cables, IPs, tenants",
+     "validate · cabling check", "(LLDP, ibnetdiscover, Redfish)"], fill=C["tool_bg"], stroke=C["tool"], size=11.5, lh=16)
+box(326, 1288, 310, 126, "Rendered from it (./lab.sh netbox render)",
+    ["MAAS fleet → fleet.auto.tfvars.json", "leaf ports → switches/*.nvue",
+     "tenant V-Net + IB PKey → netris.json", "Slurm topology.conf · Ansible inventory", "plan / apply: switch + UFM changes"],
+    fill=C["tool_bg"], stroke=C["tool"], size=11.5, lh=16, tsize=12.5)
+box(668, 1288, 250, 126, "Slurm view (slurmsim)",
+    ["same h100-01..08 as Layer 4", "slurmctld · slurmd · NHC",
+     "GPU faults → gres / NHC drains", "6 Slurm faults · sbatch jobs", "slurm.conf, gres.conf rendered"],
+    fill=C["gpu_bg"], stroke=C["gpu"], dash=True, size=11.5, lh=16)
+box(950, 1288, 270, 126, "Customer handover (handover.py)",
+    ["ATP results vs contract SLA", "gates: build standard, NetBox,", "cabling, tenant network applied,",
+     "Slurm nodes idle, no drains", "→ acceptance report + sign-off"], fill=C["tool_bg"], stroke=C["tool"], size=11.5, lh=16)
+path([(302, 1351), (324, 1351)], C["tool"])
+path([(918, 1351), (948, 1351)], C["tool"])
+# rendered MAAS fleet -> Terraform (Layer 5 models what Terraform would enroll)
+path([(600, 1288), (600, 1218)], C["plan"], dash=True, label="fleet → Terraform", lx=608, ly=1244)
+# handover reads the NetBox side too: drawn under the boxes' row
+path([(171, 1414), (171, 1432), (1085, 1432), (1085, 1416)], C["tool"], dash=True,
+     label="tenant + cabling gates", lx=640, ly=1436, lanchor="middle")
+
 # ---- side panel --------------------------------------------------------------------------------------------
-rect(1260, 55, 320, 1175, "#ffffff", "#cbd5e1", r=10, sw=1.2)
+rect(1260, 55, 320, 1395, "#ffffff", "#cbd5e1", r=10, sw=1.2)
 text(1278, 82, "Legend", 15, "bold")
 items = [("box", C["real_box"], C["real"], False, "Real infrastructure & workloads"),
          ("box", C["gpu_bg"], C["gpu"], True, "Simulated GPU fleet"),
          ("box", C["ceph_bg"], C["ceph"], True, "Simulated Ceph cluster"),
          ("box", C["stop_bg"], C["stop"], True, "Stopped / alternative VM"),
          ("box", C["plan_bg"], C["plan"], True, "Modelled in Terraform (plan only)"),
+         ("box", C["tool_bg"], C["tool"], False, "Delivery tools + generated configs"),
          ("arrow", C["fault"], None, True, "Fault injection path"),
          ("arrow", C["real"], None, False, "Telemetry & control"),
          ("arrow", C["data"], None, False, "Data (checkpoints)"),
          ("arrow", C["read"], None, False, "Reads / fakes / enrolls"),
-         ("arrow", C["plan"], None, False, "Provisioning (MAAS API)")]
+         ("arrow", C["plan"], None, False, "Provisioning (MAAS API)"),
+         ("arrow", C["tool"], None, False, "Render / handover gates")]
 for i, (kind, a, b, dash, label) in enumerate(items):
     y = 100 + i * 26
     if kind == "box":
@@ -244,13 +271,15 @@ for i, (kind, a, b, dash, label) in enumerate(items):
         path([(1280, y + 9), (1310, y + 9)], a, dash=dash)
     text(1322, y + 14, label, 12.5)
 
-text(1278, 380, "Fault drills", 15, "bold")
+text(1278, 432, "Fault drills", 15, "bold")
 blocks = [("GPU (19 with IB)", ["Xid 79 / 94 / 95 / 64 / 31", "ECC storm · thermal · power brake", "NVLink → Xid 74 · PCIe replays",
                                 "FW drift · FM mismatch · PCIe x8", "GDS compat mode"]),
           ("InfiniBand", ["port down · flapping · symbol errors", "degraded width · congestion"]),
           ("Ceph (11)", ["OSD crash · dead NVMe · nearfull", "full OSD · host down · slow ops", "mon disk full · clock skew",
-                         "flags left set · inconsistent PG", "MTU mismatch"])]
-y = 406
+                         "flags left set · inconsistent PG", "MTU mismatch"]),
+          ("Slurm (6) · NetBox (4)", ["slurmd · MUNGE skew · gres.conf", "stuck CG · partition · reservation",
+                                       "miscable · wrong port · dup IP · MAC"])]
+y = 458
 for title, lines in blocks:
     text(1278, y, title, 13, "bold", color=C["muted"])
     for l in lines:
@@ -274,6 +303,12 @@ text(1278, y, "Provisioning", 15, "bold")
 y += 18
 rect(1278, y, 284, 86, "#f8fafc", "#cbd5e1", r=6)
 for i, l in enumerate(["./lab.sh maas up", "./lab.sh maas tf apply", "./lab.sh maas enroll", "./lab.sh maas fleet-plan"]):
+    text(1290, y + 20 + i * 18, l, 12, mono=True)
+y += 112
+text(1278, y, "Delivery", 15, "bold")
+y += 18
+rect(1278, y, 284, 86, "#f8fafc", "#cbd5e1", r=6)
+for i, l in enumerate(["./lab.sh netbox render", "./lab.sh netbox plan|apply", "./lab.sh slurm shell", "./lab.sh gpu handover"]):
     text(1290, y + 20 + i * 18, l, 12, mono=True)
 y += 112
 text(1278, y, "github.com/cloudpilott/sre-lab", 12, color=C["faint"])

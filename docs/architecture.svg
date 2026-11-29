@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1250" viewBox="0 0 1600 1250">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1470" viewBox="0 0 1600 1470">
 <defs>
 <marker id="h-2563eb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2563eb"/></marker>
 <marker id="h-dc2626" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#dc2626"/></marker>
@@ -6,22 +6,23 @@
 <marker id="h-6b7280" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/></marker>
 <marker id="h-7c3aed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7c3aed"/></marker>
 <marker id="h-0d9488" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0d9488"/></marker>
+<marker id="h-475569" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker>
 </defs>
 <rect width="100%" height="100%" fill="#ffffff"/>
 <text x="20" y="38" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="24" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Home SRE Lab</text>
-<text x="205" y="38" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">k3s on a 16 GB Mac: simulated 8x H100 fleet + 24-OSD Ceph, GPU acceptance testing, MAAS + Terraform provisioning</text>
+<text x="205" y="38" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">k3s on a 16 GB Mac: simulated H100 + Ceph fleets, ATP, MAAS + Terraform, NetBox source of truth, Slurm, customer handover</text>
 <rect x="20" y="55" width="1220" height="175" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
 <rect x="40" y="95" width="200" height="110" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="50" y="114" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Control &amp; CLI</text>
 <text x="50" y="131" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">lab.sh (control script)</text>
 <text x="50" y="146" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">kubectl · helm · k9s · k6</text>
-<text x="50" y="161" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">gpu/atp.py → ATP reports</text>
+<text x="50" y="161" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">atp.py · handover.py</text>
 <rect x="300" y="95" width="220" height="110" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="310" y="114" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Fault state (JSON files)</text>
-<text x="310" y="131" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">gpu/state.json</text>
-<text x="310" y="146" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">ceph/state.json</text>
-<text x="310" y="161" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">source of truth for</text>
-<text x="310" y="176" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">metrics + shells</text>
+<text x="310" y="131" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">gpu · ceph · slurm · netbox</text>
+<text x="310" y="146" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">/state.json: source of truth</text>
+<text x="310" y="161" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">for metrics, shells and</text>
+<text x="310" y="176" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">the Slurm / cabling views</text>
 <rect x="550" y="95" width="250" height="110" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="560" y="114" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Fake node shells (on the Mac)</text>
 <text x="560" y="131" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">gpusim: nvidia-smi, dcgmi, ibstat,</text>
@@ -33,7 +34,7 @@
 <text x="830" y="131" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">terraform/maas</text>
 <text x="830" y="146" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">network · zones</text>
 <text x="830" y="161" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">pools · tags</text>
-<text x="830" y="176" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">Dell fleet (plan)</text>
+<text x="830" y="176" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">fleet from NetBox</text>
 <rect x="1010" y="95" width="210" height="110" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="1020" y="114" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Browser</text>
 <text x="1020" y="132" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">Grafana · Prometheus</text>
@@ -219,7 +220,42 @@
 <text x="790" y="1179" font-family="Menlo, SF Mono, Consolas, monospace" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">ceph-clu  VLAN 41   172.16.41.0/24  MTU 9000</text>
 <text x="790" y="1195" font-family="Menlo, SF Mono, Consolas, monospace" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">gpu-stor  VLAN 50   172.16.50.0/24  MTU 9000</text>
 <path d="M 960 338 L 960 345 L 1249 345 L 1249 1147 L 1222 1147" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#h-0d9488)"/>
-<rect x="1260" y="55" width="320" height="1175" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+<rect x="20" y="1250" width="1220" height="200" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="40" y="1288" width="262" height="126" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+<text x="50" y="1307" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">NetBox source of truth</text>
+<text x="50" y="1325" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">netbox/sot.json: racks, 14 servers,</text>
+<text x="50" y="1341" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">interfaces, MACs, IB GUIDs,</text>
+<text x="50" y="1357" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">106 cables, IPs, tenants</text>
+<text x="50" y="1373" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">validate · cabling check</text>
+<text x="50" y="1389" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">(LLDP, ibnetdiscover, Redfish)</text>
+<rect x="326" y="1288" width="310" height="126" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+<text x="336" y="1307" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Rendered from it (./lab.sh netbox render)</text>
+<text x="336" y="1325" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">MAAS fleet → fleet.auto.tfvars.json</text>
+<text x="336" y="1341" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">leaf ports → switches/*.nvue</text>
+<text x="336" y="1357" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">tenant V-Net + IB PKey → netris.json</text>
+<text x="336" y="1373" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">Slurm topology.conf · Ansible inventory</text>
+<text x="336" y="1389" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">plan / apply: switch + UFM changes</text>
+<rect x="668" y="1288" width="250" height="126" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="678" y="1307" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Slurm view (slurmsim)</text>
+<text x="678" y="1325" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">same h100-01..08 as Layer 4</text>
+<text x="678" y="1341" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">slurmctld · slurmd · NHC</text>
+<text x="678" y="1357" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">GPU faults → gres / NHC drains</text>
+<text x="678" y="1373" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">6 Slurm faults · sbatch jobs</text>
+<text x="678" y="1389" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">slurm.conf, gres.conf rendered</text>
+<rect x="950" y="1288" width="270" height="126" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+<text x="960" y="1307" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Customer handover (handover.py)</text>
+<text x="960" y="1325" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">ATP results vs contract SLA</text>
+<text x="960" y="1341" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">gates: build standard, NetBox,</text>
+<text x="960" y="1357" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">cabling, tenant network applied,</text>
+<text x="960" y="1373" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">Slurm nodes idle, no drains</text>
+<text x="960" y="1389" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start" xml:space="preserve">→ acceptance report + sign-off</text>
+<path d="M 302 1351 L 324 1351" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#h-475569)"/>
+<path d="M 918 1351 L 948 1351" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#h-475569)"/>
+<path d="M 600 1288 L 600 1218" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#h-0d9488)"/>
+<text x="608" y="1244" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" fill="#0d9488" text-anchor="start" stroke="#ffffff" stroke-width="4" paint-order="stroke">fleet → Terraform</text>
+<path d="M 171 1414 L 171 1432 L 1085 1432 L 1085 1416" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#h-475569)"/>
+<text x="640" y="1436" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">tenant + cabling gates</text>
+<rect x="1260" y="55" width="320" height="1395" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
 <text x="1278" y="82" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Legend</text>
 <rect x="1280" y="100" width="30" height="18" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
 <text x="1322" y="114" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Real infrastructure &amp; workloads</text>
@@ -231,53 +267,67 @@
 <text x="1322" y="192" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Stopped / alternative VM</text>
 <rect x="1280" y="204" width="30" height="18" rx="3" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="6 4"/>
 <text x="1322" y="218" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Modelled in Terraform (plan only)</text>
-<path d="M 1280 239 L 1310 239" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#h-dc2626)"/>
-<text x="1322" y="244" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Fault injection path</text>
-<path d="M 1280 265 L 1310 265" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#h-2563eb)"/>
-<text x="1322" y="270" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Telemetry &amp; control</text>
-<path d="M 1280 291 L 1310 291" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#h-ea580c)"/>
-<text x="1322" y="296" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Data (checkpoints)</text>
-<path d="M 1280 317 L 1310 317" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#h-6b7280)"/>
-<text x="1322" y="322" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Reads / fakes / enrolls</text>
-<path d="M 1280 343 L 1310 343" fill="none" stroke="#0d9488" stroke-width="2" marker-end="url(#h-0d9488)"/>
-<text x="1322" y="348" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Provisioning (MAAS API)</text>
-<text x="1278" y="380" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Fault drills</text>
-<text x="1278" y="406" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#4b5563" text-anchor="start" xml:space="preserve">GPU (19 with IB)</text>
-<text x="1278" y="423" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Xid 79 / 94 / 95 / 64 / 31</text>
-<text x="1278" y="440" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">ECC storm · thermal · power brake</text>
-<text x="1278" y="457" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">NVLink → Xid 74 · PCIe replays</text>
-<text x="1278" y="474" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">FW drift · FM mismatch · PCIe x8</text>
-<text x="1278" y="491" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">GDS compat mode</text>
-<text x="1278" y="519" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#4b5563" text-anchor="start" xml:space="preserve">InfiniBand</text>
-<text x="1278" y="536" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">port down · flapping · symbol errors</text>
-<text x="1278" y="553" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">degraded width · congestion</text>
-<text x="1278" y="581" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#4b5563" text-anchor="start" xml:space="preserve">Ceph (11)</text>
-<text x="1278" y="598" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">OSD crash · dead NVMe · nearfull</text>
-<text x="1278" y="615" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">full OSD · host down · slow ops</text>
-<text x="1278" y="632" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">mon disk full · clock skew</text>
-<text x="1278" y="649" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">flags left set · inconsistent PG</text>
-<text x="1278" y="666" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">MTU mismatch</text>
-<text x="1278" y="698" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Workflow</text>
-<rect x="1278" y="712" width="284" height="104" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-<text x="1290" y="732" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh gpu drill 2</text>
-<text x="1290" y="750" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh ceph drill 2</text>
-<text x="1290" y="768" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">investigate: Grafana,</text>
-<text x="1290" y="786" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">  alerts, kubectl, fake shells</text>
-<text x="1290" y="804" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">→ reveal → clear</text>
-<text x="1278" y="852" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Acceptance (ATP)</text>
-<rect x="1278" y="870" width="284" height="104" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-<text x="1290" y="890" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh gpu compliance</text>
-<text x="1290" y="908" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh gpu atp</text>
-<text x="1290" y="926" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">12 checks/node + NCCL 64 GPU</text>
-<text x="1290" y="944" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">root cause · timings ·</text>
-<text x="1290" y="962" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">  evidence → gpu/reports/</text>
-<text x="1278" y="1010" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Provisioning</text>
-<rect x="1278" y="1028" width="284" height="86" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-<text x="1290" y="1048" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh maas up</text>
-<text x="1290" y="1066" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh maas tf apply</text>
-<text x="1290" y="1084" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh maas enroll</text>
-<text x="1290" y="1102" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh maas fleet-plan</text>
-<text x="1278" y="1140" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="start" xml:space="preserve">github.com/cloudpilott/sre-lab</text>
+<rect x="1280" y="230" width="30" height="18" rx="3" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+<text x="1322" y="244" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Delivery tools + generated configs</text>
+<path d="M 1280 265 L 1310 265" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#h-dc2626)"/>
+<text x="1322" y="270" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Fault injection path</text>
+<path d="M 1280 291 L 1310 291" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#h-2563eb)"/>
+<text x="1322" y="296" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Telemetry &amp; control</text>
+<path d="M 1280 317 L 1310 317" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#h-ea580c)"/>
+<text x="1322" y="322" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Data (checkpoints)</text>
+<path d="M 1280 343 L 1310 343" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#h-6b7280)"/>
+<text x="1322" y="348" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Reads / fakes / enrolls</text>
+<path d="M 1280 369 L 1310 369" fill="none" stroke="#0d9488" stroke-width="2" marker-end="url(#h-0d9488)"/>
+<text x="1322" y="374" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Provisioning (MAAS API)</text>
+<path d="M 1280 395 L 1310 395" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#h-475569)"/>
+<text x="1322" y="400" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Render / handover gates</text>
+<text x="1278" y="432" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Fault drills</text>
+<text x="1278" y="458" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#4b5563" text-anchor="start" xml:space="preserve">GPU (19 with IB)</text>
+<text x="1278" y="475" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">Xid 79 / 94 / 95 / 64 / 31</text>
+<text x="1278" y="492" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">ECC storm · thermal · power brake</text>
+<text x="1278" y="509" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">NVLink → Xid 74 · PCIe replays</text>
+<text x="1278" y="526" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">FW drift · FM mismatch · PCIe x8</text>
+<text x="1278" y="543" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">GDS compat mode</text>
+<text x="1278" y="571" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#4b5563" text-anchor="start" xml:space="preserve">InfiniBand</text>
+<text x="1278" y="588" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">port down · flapping · symbol errors</text>
+<text x="1278" y="605" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">degraded width · congestion</text>
+<text x="1278" y="633" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#4b5563" text-anchor="start" xml:space="preserve">Ceph (11)</text>
+<text x="1278" y="650" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">OSD crash · dead NVMe · nearfull</text>
+<text x="1278" y="667" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">full OSD · host down · slow ops</text>
+<text x="1278" y="684" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">mon disk full · clock skew</text>
+<text x="1278" y="701" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">flags left set · inconsistent PG</text>
+<text x="1278" y="718" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">MTU mismatch</text>
+<text x="1278" y="746" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#4b5563" text-anchor="start" xml:space="preserve">Slurm (6) · NetBox (4)</text>
+<text x="1278" y="763" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">slurmd · MUNGE skew · gres.conf</text>
+<text x="1278" y="780" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">stuck CG · partition · reservation</text>
+<text x="1278" y="797" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">miscable · wrong port · dup IP · MAC</text>
+<text x="1278" y="829" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Workflow</text>
+<rect x="1278" y="843" width="284" height="104" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="1290" y="863" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh gpu drill 2</text>
+<text x="1290" y="881" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh ceph drill 2</text>
+<text x="1290" y="899" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">investigate: Grafana,</text>
+<text x="1290" y="917" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">  alerts, kubectl, fake shells</text>
+<text x="1290" y="935" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">→ reveal → clear</text>
+<text x="1278" y="983" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Acceptance (ATP)</text>
+<rect x="1278" y="1001" width="284" height="104" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="1290" y="1021" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh gpu compliance</text>
+<text x="1290" y="1039" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh gpu atp</text>
+<text x="1290" y="1057" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">12 checks/node + NCCL 64 GPU</text>
+<text x="1290" y="1075" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">root cause · timings ·</text>
+<text x="1290" y="1093" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">  evidence → gpu/reports/</text>
+<text x="1278" y="1141" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Provisioning</text>
+<rect x="1278" y="1159" width="284" height="86" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="1290" y="1179" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh maas up</text>
+<text x="1290" y="1197" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh maas tf apply</text>
+<text x="1290" y="1215" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh maas enroll</text>
+<text x="1290" y="1233" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh maas fleet-plan</text>
+<text x="1278" y="1271" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start" xml:space="preserve">Delivery</text>
+<rect x="1278" y="1289" width="284" height="86" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="1290" y="1309" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh netbox render</text>
+<text x="1290" y="1327" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh netbox plan|apply</text>
+<text x="1290" y="1345" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh slurm shell</text>
+<text x="1290" y="1363" font-family="Menlo, SF Mono, Consolas, monospace" font-size="12" font-weight="normal" fill="#1f2937" text-anchor="start" xml:space="preserve">./lab.sh gpu handover</text>
+<text x="1278" y="1401" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="start" xml:space="preserve">github.com/cloudpilott/sre-lab</text>
 <rect x="30" y="63" width="744.7" height="20" rx="4" fill="#f8fafc" stroke="#f8fafc" stroke-width="0"/>
 <text x="36" y="79" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" stroke="#f8fafc" stroke-width="6" paint-order="stroke">LAYER 1 — Host: MacBook Pro M2, 16 GB RAM (k3s VMs 11 GB + maas VM 4 GB: stop maas when idle)</text>
 <rect x="30" y="258" width="555.1" height="20" rx="4" fill="#f8fafc" stroke="#f8fafc" stroke-width="0"/>
@@ -288,4 +338,6 @@
 <text x="36" y="674" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" stroke="#f8fafc" stroke-width="6" paint-order="stroke">LAYER 4 — Simulated fleets: 14 KWOK fake nodes (real Node objects, no real hardware)</text>
 <rect x="30" y="1048" width="736.8" height="20" rx="4" fill="#f8fafc" stroke="#f8fafc" stroke-width="0"/>
 <text x="36" y="1064" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" stroke="#f8fafc" stroke-width="6" paint-order="stroke">LAYER 5 — Bare-metal target, modelled in Terraform (plan-only): Dell fleet + DC network plan</text>
+<rect x="30" y="1258" width="594.6" height="20" rx="4" fill="#f8fafc" stroke="#f8fafc" stroke-width="0"/>
+<text x="36" y="1274" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1f2937" stroke="#f8fafc" stroke-width="6" paint-order="stroke">LAYER 6 — Delivery: source of truth, Slurm, customer handover (on the Mac)</text>
 </svg>
