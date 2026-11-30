@@ -18,6 +18,7 @@ macOS (M2, 16 GB)
     │    ├── monitoring   Prometheus · Alertmanager · Grafana · Loki · Alloy · Sloth
     │    ├── chaos-mesh   Chaos Mesh controller + daemons + dashboard
     │    ├── demo         podinfo (2–6 replicas, HPA, ServiceMonitor, SLOs)
+    │    ├── argocd / argo-rollouts / apps   GitOps + canary delivery of the 'web' app (./lab.sh cicd, optional)
     │    └── gpu-sim / ceph-sim   exporters for the KWOK fake fleets (h100-01..08, ceph-01..06)
     └── maas 2 vCPU / 4 GB    MAAS 3.7 region + rack, configured by Terraform (optional)
 ```
@@ -66,17 +67,42 @@ maas/                  MAAS controller VM bootstrap + README
 netbox/                source of truth (sot.json) + sot.py: validate, render, plan/apply, cabling check; out/ = generated
 slurm/                 simulated Slurm on the GPU nodes: slurmsim.py, job scripts, rendered configs (etc/)
 terraform/maas/        Terraform for MAAS: settings, zones, pools, network plan, tags, Dell fleet
+gitops/                Argo CD app 'web' (kustomize: Rollout, canary analysis, SLO) + the Application definition
+ci/                    CI checks (check.sh, policy.py), run by .github/workflows/ci.yml and ./lab.sh cicd ci
 docs/                  architecture diagram (make_architecture.py -> .svg -> .png)
 EXERCISES.md           guided SRE drills
 ```
 
+## CI/CD: GitHub Actions → Argo CD → canary (`./lab.sh cicd`)
+How a change reaches pods in production, end to end. The `web` app (podinfo) lives in `gitops/apps/web`. A release is
+a one-line diff (the image tag) in a pull request:
+
+```
+PR ──> GitHub Actions: render (kustomize) · kubeconform · policy (limits, probes, non-root, pinned tag) · release preview
+merge ──> Argo CD (polls Git every 30 s) syncs namespace apps ──> Argo Rollouts canary:
+          20% (1 of 5 pods) ── analysis: canary 5xx ratio from Prometheus ≤ 5% ──> 60% ──> 100%
+          analysis fails twice ──> abort: canary scaled away, stable never stopped serving
+```
+
+```bash
+./lab.sh cicd up                       # Argo CD + Argo Rollouts (~0.5 GB), registers the app (this repo, main)
+./lab.sh cicd release 6.17.0           # edit Git like a developer; then commit, push / open a PR
+./lab.sh cicd watch                    # Git revision, sync, canary step, pods, analysis values
+./lab.sh cicd release 6.17.0 --buggy   # a release that returns 5xx: watch the analysis abort it
+./lab.sh cicd ci                       # the CI checks locally (same script as GitHub Actions)
+```
+
+Rollback is Git: `git revert` the release and push. Argo CD's `selfHeal` puts back any hand edit
+(`kubectl scale`, `kubectl edit`) within seconds, so the cluster can't drift from Git. Details: `gitops/README.md`.
+Drills: `EXERCISES.md`, Level 10.
+
 ## Next layers (once the basics feel easy)
-- **Argo CD**: move everything in `values/` to GitOps. Rebuild the lab from Git alone.
-- **Argo Rollouts**: canary podinfo with an AnalysisTemplate that queries the SLO error ratio.
+- **Argo CD for the platform**: the `web` app is GitOps already (`./lab.sh cicd`). Move everything in `values/` too,
+  as an app-of-apps, and rebuild the lab from Git alone.
 - **Tempo + OpenTelemetry Collector**: traces. The OpenTelemetry Demo is realistic, but it needs ~4 GB.
   Run it with chaos-mesh uninstalled, or give w1/w2 `W_MEM=4G`.
 - **Velero + MinIO**: backup/restore drills.
-- **Kyverno**: require limits, block `:latest`.
+- **Kyverno**: enforce in the cluster what `ci/policy.py` checks in CI (limits, probes, no `:latest`).
 - **kubeadm rebuild**: redo the cluster with kubeadm + Cilium to practise cert rotation, etcd backup and upgrades.
 
 ## Simulated GPU fleet (8x H100 + InfiniBand)

@@ -1,0 +1,31 @@
+# Argo CD, trimmed for a laptop: no SSO (dex), no notifications, no ApplicationSets. TLS ends at Traefik.
+global:
+  domain: argocd.__DOMAIN__
+configs:
+  params:
+    server.insecure: true
+  cm:
+    timeout.reconciliation: 30s          # poll Git every 30 s (default 3 min). Production: a GitHub webhook
+    timeout.reconciliation.jitter: 5s
+dex: { enabled: false }
+notifications: { enabled: false }
+applicationSet: { replicas: 0 }
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+repoServer:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 384Mi }
+controller:
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 768Mi }
+redis:
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 64Mi }

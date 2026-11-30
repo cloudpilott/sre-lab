@@ -1,0 +1,21 @@
+# 99.5% of web requests succeed (Sloth turns this into multi-window burn-rate alerts). The canary analysis
+# protects the error budget during a release; this SLO tracks it the rest of the time.
+apiVersion: sloth.slok.dev/v1
+kind: PrometheusServiceLevel
+metadata:
+  name: web
+spec:
+  service: web
+  labels: { team: platform }
+  slos:
+    - name: requests-availability
+      objective: 99.5
+      description: web requests that do not return 5xx
+      sli:
+        events:
+          errorQuery: sum(rate(http_request_duration_seconds_count{namespace="apps",service="web-stable",path!~"healthz|readyz",status=~"5.."}[{{.window}}]))
+          totalQuery: sum(rate(http_request_duration_seconds_count{namespace="apps",service="web-stable",path!~"healthz|readyz"}[{{.window}}]))
+      alerting:
+        name: WebHighErrorRate
+        pageAlert: { labels: { severity: critical } }
+        ticketAlert: { labels: { severity: warning } }

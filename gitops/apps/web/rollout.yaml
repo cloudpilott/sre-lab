@@ -1,0 +1,56 @@
+# A Rollout is a Deployment with a release strategy. Without a service mesh the canary weight is set by replica
+# count: 5 replicas, so 20% = 1 canary pod. Every change to the pod template (image tag, config) is a new release.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: web
+spec:
+  replicas: 5
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app: web }
+  strategy:
+    canary:
+      canaryService: web-canary      # Rollouts points these at the canary / stable pods (rollouts-pod-template-hash)
+      stableService: web-stable
+      maxSurge: 1
+      maxUnavailable: 0
+      analysis:                       # runs in the background from step 1 until the release is fully promoted
+        templates:
+          - templateName: web-error-rate
+        startingStep: 1
+        args:
+          - name: service
+            value: web-canary
+      steps:
+        - setWeight: 20
+        - pause: { duration: 90s }    # 1 of 5 pods takes real traffic while the analysis watches its error rate
+        - setWeight: 60
+        - pause: { duration: 60s }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+      containers:
+        - name: web
+          image: ghcr.io/stefanprodan/podinfo   # tag: set by kustomization.yaml (images.newTag)
+          command: ["./podinfo", "--port=9898", "--level=info"]
+          envFrom:
+            - configMapRef: { name: web-config }
+          ports:
+            - { name: http, containerPort: 9898 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 96Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }

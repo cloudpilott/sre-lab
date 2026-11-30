@@ -1,0 +1,30 @@
+# Synthetic users: ~10 requests/s to the web Service, so the canary analysis always has data to judge.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-traffic
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: web-traffic }
+  template:
+    metadata:
+      labels: { app: web-traffic }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: traffic
+          image: busybox:1.37
+          command: ["sh", "-c", "while true; do wget -q -O /dev/null -T 2 http://web/api/info 2>/dev/null; sleep 0.1; done"]
+          readinessProbe:
+            exec: { command: ["true"] }
+          livenessProbe:
+            exec: { command: ["true"] }
+          resources:
+            requests: { cpu: 10m, memory: 8Mi }
+            limits: { memory: 32Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }

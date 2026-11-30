@@ -653,6 +653,113 @@ EOF
   esac
 }
 
+# ---- CI/CD: GitHub Actions (CI) -> Git -> Argo CD (GitOps) -> Argo Rollouts (canary, gated on Prometheus) --------
+GITOPS_REPO="${GITOPS_REPO:-$(git remote get-url origin 2>/dev/null | sed -E 's#^git@github.com:#https://github.com/#')}"
+GITOPS_REV="${GITOPS_REV:-main}"
+ARGOCD_CHART="${ARGOCD_CHART:-10.20.0}"
+ROLLOUTS_CHART="${ROLLOUTS_CHART:-2.43.12}"
+WEB=gitops/apps/web
+ro() { kubectl -n apps get rollout web -o jsonpath="$1" 2>/dev/null; }
+
+cicd_status() {
+  local d; d="$(domain)"
+  kubectl -n argocd get application web >/dev/null 2>&1 || { echo "Argo CD app 'web' not found: ./lab.sh cicd up"; return 0; }
+  printf 'Git      %s @ %s   (in Git: podinfo %s)\n' "$GITOPS_REPO" "$GITOPS_REV" "$(awk '/newTag:/{print $2}' $WEB/kustomization.yaml)"
+  printf 'Argo CD  sync=%s health=%s revision=%s\n' \
+    "$(kubectl -n argocd get application web -o jsonpath='{.status.sync.status}')" \
+    "$(kubectl -n argocd get application web -o jsonpath='{.status.health.status}')" \
+    "$(kubectl -n argocd get application web -o jsonpath='{.status.sync.revision}' | cut -c1-7)"
+  local steps; steps="$(kubectl -n apps get rollout web -o json 2>/dev/null | jq '.spec.strategy.canary.steps | length')"
+  if [[ "$(ro '{.status.currentStepIndex}')" == "$steps" && "$(ro '{.status.phase}')" == Healthy ]]; then
+    printf 'Rollout  phase=Healthy, fully promoted (100%% on %s)\n' "$(ro '{.status.stableRS}')"
+  else
+    printf 'Rollout  phase=%s step=%s/%s canary pods=%s/%s %s\n' "$(ro '{.status.phase}')" "$(ro '{.status.currentStepIndex}')" \
+      "$steps" "$(ro '{.status.updatedReplicas}')" "$(ro '{.spec.replicas}')" "$(ro '{.status.message}')"
+  fi
+  echo "Pods"
+  kubectl -n apps get pods -l app=web -o custom-columns='  NAME:.metadata.name,HASH:.metadata.labels.rollouts-pod-template-hash,IMAGE:.spec.containers[0].image,READY:.status.containerStatuses[0].ready' --no-headers \
+    | while read -r n h i r; do
+        role=stable; [[ $h == "$(ro '{.status.stableRS}')" ]] || role=canary
+        printf '  %-28s %-7s %-40s ready=%s\n' "$n" "$role" "$i" "$r"
+      done
+  echo "Analysis (canary 5xx ratio, limit 0.05)"
+  kubectl -n apps get analysisrun --sort-by=.metadata.creationTimestamp -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\t"}{range .status.metricResults[*]}{range .measurements[*]}{.value} {end}{end}{"\n"}{end}' 2>/dev/null \
+    | tail -3 | tr -d '[]' | awk -F'\t' '{n=split($3,v," "); m=""; for(i=1;i<=n;i++) m=m sprintf("%.3f ",v[i]); printf "  %-34s %-12s %s\n", $1, $2, m}'
+}
+
+cicd() {
+  local sub="${1:-help}"; shift || true
+  case "$sub" in
+    up)
+      cluster_up || die "cluster not reachable; run: ./lab.sh start"
+      helm repo add argo https://argoproj.github.io/argo-helm >/dev/null; helm repo update argo >/dev/null
+      log "Argo Rollouts $ROLLOUTS_CHART (canary controller + dashboard)"
+      render values/argo-rollouts.yaml | helm upgrade --install argo-rollouts argo/argo-rollouts --version "$ROLLOUTS_CHART" \
+        -n argo-rollouts --create-namespace -f - --wait --timeout 10m
+      log "Argo CD $ARGOCD_CHART (GitOps)"
+      render values/argo-cd.yaml | helm upgrade --install argocd argo/argo-cd --version "$ARGOCD_CHART" \
+        -n argocd --create-namespace -f - --wait --timeout 15m
+      log "Application web <- $GITOPS_REPO ($GITOPS_REV) $WEB"
+      render gitops/argocd/web-app.yaml | sed "s#__REPO__#$GITOPS_REPO#; s#__REV__#$GITOPS_REV#" | kubectl apply -f -
+      cicd ui ;;
+    status) cicd_status ;;
+    watch)  while true; do clear; date '+%T'; cicd_status; sleep 3; done ;;
+    sync)   kubectl -n argocd annotate application web argocd.argoproj.io/refresh=hard --overwrite >/dev/null
+            echo "Asked Argo CD to re-read Git now (normally it polls every 30 s)." ;;
+    release)   # edit Git like a developer would; you review, commit and push (or open a PR)
+      local tag="${1:-}" buggy=false; [[ -n $tag ]] || die "usage: ./lab.sh cicd release <podinfo tag, e.g. 6.16.0> [--buggy]"
+      [[ ${2:-} == --buggy ]] && buggy=true
+      sed -i '' -E "s/(newTag: ).*/\1$tag/" $WEB/kustomization.yaml
+      sed -i '' -E "s/^PODINFO_RANDOM_ERROR=.*/PODINFO_RANDOM_ERROR=$buggy/; s/^PODINFO_UI_MESSAGE=.*/PODINFO_UI_MESSAGE=web $tag via GitOps/" $WEB/config.env
+      git --no-pager diff -- $WEB
+      $buggy && echo "(--buggy: this release returns 5xx for a share of requests. The canary analysis should stop it.)"
+      cat <<EOF
+
+Next, the GitOps way:
+  ./lab.sh cicd ci                                   # the same checks GitHub Actions runs on the PR
+  git checkout -b release-$tag && git commit -am "web: release $tag" && git push -u origin release-$tag
+  gh pr create --fill                                # CI runs; merge when green -> Argo CD syncs within 30 s
+  (lab shortcut: commit on main and git push)
+Then: ./lab.sh cicd watch
+EOF
+      ;;
+    ci)      ci/check.sh ;;
+    promote) kubectl -n apps patch rollout web --subresource=status --type merge -p '{"status":{"promoteFull":true}}'
+             echo "Skipping the remaining canary steps." ;;
+    abort)   kubectl -n apps patch rollout web --subresource=status --type merge -p '{"status":{"abort":true}}'
+             echo "Aborted: the canary is scaled away, stable keeps all traffic. Git still asks for the new version:"
+             echo "fix forward or 'git revert' the release, then push." ;;
+    retry)   kubectl -n apps patch rollout web --subresource=status --type merge -p '{"status":{"abort":false}}'
+             echo "Retrying the aborted release." ;;
+    ui)  local d s=http; d="$(domain)"
+         kubectl -n kube-system get secret lab-wildcard-tls >/dev/null 2>&1 && [[ -f .tls/domain && "$(cat .tls/domain)" == "$d" ]] && s=https
+         cat <<EOF
+
+  Argo CD          $s://argocd.$d     user: admin
+                   password: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+  Rollouts         $s://rollouts.$d   (canary steps, analysis, promote/abort)
+  web              $s://web.$d        (the GitOps-managed app)
+  GitHub Actions   ${GITOPS_REPO%.git}/actions
+EOF
+         ;;
+    down)
+      kubectl -n argocd delete application web --ignore-not-found --wait=true
+      helm uninstall argocd -n argocd 2>/dev/null || true
+      helm uninstall argo-rollouts -n argo-rollouts 2>/dev/null || true
+      kubectl delete ns argocd argo-rollouts apps --ignore-not-found ;;
+    *) cat <<'EOF'
+./lab.sh cicd up                 install Argo CD + Argo Rollouts, register the 'web' app (gitops/apps/web on GitHub)
+./lab.sh cicd status | watch     Git revision, Argo CD sync/health, canary step, pods, analysis results
+./lab.sh cicd release <tag> [--buggy]   edit Git for a release (in Git: 6.16.0; try 6.17.0, or 6.15.0 as a downgrade); you commit + push
+./lab.sh cicd ci                 run the CI checks locally (same script as GitHub Actions)
+./lab.sh cicd sync               make Argo CD read Git now
+./lab.sh cicd promote | abort | retry   manual canary controls (what the Rollouts dashboard buttons do)
+./lab.sh cicd ui | down
+Flow: PR -> CI (render, kubeconform, policy) -> merge -> Argo CD sync -> canary 20% -> analysis -> 60% -> 100%
+EOF
+  esac
+}
+
 help() {
   cat <<'EOF'
 ./lab.sh prereqs          install multipass, kubectl, helm, k9s, k6 via brew
@@ -671,6 +778,7 @@ help() {
 ./lab.sh maas help        bare-metal provisioning layer: MAAS controller VM driven by Terraform
 ./lab.sh netbox help      source of truth (NetBox-style): renders MAAS fleet, switch configs, tenant networks
 ./lab.sh slurm help       simulated Slurm on the 8 GPU nodes: scheduler / node-health drills
+./lab.sh cicd help        CI/CD: GitHub Actions -> Argo CD (GitOps) -> Argo Rollouts canary gated on Prometheus
 EOF
 }
 

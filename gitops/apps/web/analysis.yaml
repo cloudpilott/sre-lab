@@ -1,0 +1,23 @@
+# The canary's health gate: the 5xx ratio of the canary pods, from Prometheus. Two bad measurements abort the
+# release and scale the canary away; stable pods never stop serving. Health probes are left out of the ratio.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: web-error-rate
+spec:
+  args:
+    - name: service
+  metrics:
+    - name: error-rate
+      initialDelay: 30s
+      interval: 20s
+      failureLimit: 1
+      consecutiveErrorLimit: 4      # no data at all (no traffic, Prometheus down) also stops the release
+      successCondition: result[0] <= 0.05
+      provider:
+        prometheus:
+          address: http://mon-kube-prometheus-stack-prometheus.monitoring.svc:9090
+          query: |
+            (sum(rate(http_request_duration_seconds_count{namespace="apps",service="{{args.service}}",path!~"healthz|readyz",status=~"5.."}[1m])) or vector(0))
+            /
+            (sum(rate(http_request_duration_seconds_count{namespace="apps",service="{{args.service}}",path!~"healthz|readyz"}[1m])) > 0)

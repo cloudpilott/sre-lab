@@ -1,0 +1,27 @@
+# The "web" service, delivered by GitOps: Argo CD syncs this folder, Argo Rollouts canaries every change.
+# A release is a one-line diff here (newTag), reviewed in a PR and checked by CI (.github/workflows/ci.yml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apps
+configurations:
+  - kustomizeconfig.yaml
+resources:
+  - namespace.yaml
+  - rollout.yaml
+  - services.yaml
+  - analysis.yaml
+  - servicemonitor.yaml
+  - slo.yaml
+  - traffic.yaml
+  - ingress.yaml
+images:
+  - name: ghcr.io/stefanprodan/podinfo
+    newTag: 6.16.0
+# Config changes roll out like code: the hash suffix changes the pod template, so they get a canary too.
+configMapGenerator:
+  - name: web-config
+    envs:
+      - config.env
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: web

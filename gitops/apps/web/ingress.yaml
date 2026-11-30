@@ -1,0 +1,16 @@
+# The host is cluster-specific (it contains cp1's IP), so the Argo CD Application patches it in:
+# see gitops/argocd/web-app.yaml. Git holds a placeholder.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: web.example.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { name: http } }
