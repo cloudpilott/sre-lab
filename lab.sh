@@ -197,7 +197,10 @@ chaos() {
 }
 
 stop()  { multipass stop "${NODES[@]}"; }
-start() { multipass start "${NODES[@]}"; kubectl wait --for=condition=Ready nodes --all --timeout=300s; }
+start() {
+  multipass start "${NODES[@]}"; kubectl wait --for=condition=Ready nodes -l '!type' --timeout=300s
+  kubectl -n kube-system get deploy kwok-controller >/dev/null 2>&1 && kwok_kubelet_sync || true   # KWOK's pod IP may have changed
+}
 
 snapshot() {
   local name="${1:-snap-$(date +%Y%m%d-%H%M)}"
@@ -289,10 +292,75 @@ kwok_up() {
   log "KWOK $KWOK_VERSION (fake kubelets)"
   kubectl apply -f "https://github.com/kubernetes-sigs/kwok/releases/download/$KWOK_VERSION/kwok.yaml"
   kubectl apply -f "https://github.com/kubernetes-sigs/kwok/releases/download/$KWOK_VERSION/stage-fast.yaml"
-  kubectl -n kube-system rollout status deploy/kwok-controller --timeout=180s
+  kubectl apply -f "https://github.com/kubernetes-sigs/kwok/releases/download/$KWOK_VERSION/metrics-usage.yaml"
+  kwok_kubelet
+}
+
+# KWOK plays the kubelet for every fake node, so metrics-server and the API server (kubectl logs/exec) connect to it
+# like to a kubelet. Out of the box that fails: its certificate is a placeholder (Acme Co, 127.0.0.1 only) and fake
+# nodes keep the pod IP KWOK had when they were created, which is gone after a KWOK restart.
+#  - KWOK runs on the workers, off cp1 (cp1 under pressure used to stall every fake node's lease at once)
+#  - its serving certificate comes from the cluster CA (CSR API, signer kubernetes.io/kubelet-serving), valid for
+#    every pod IP the workers can hand out, so a restart doesn't invalidate it
+#  - kwok_kubelet_sync points every fake node at KWOK's current pod IP (run by start, gpu/ceph sync and here)
+kwok_kubelet() {
+  local d; d="$(mktemp -d)"; chmod 700 "$d"
+  local cidrs; cidrs="$(kubectl get nodes -l node-role.kubernetes.io/worker -o jsonpath='{.items[*].spec.podCIDR}')"
+  [[ -n $cidrs ]] || die "no worker podCIDRs found"
+  if ! kubectl -n kube-system get secret kwok-kubelet-tls -o jsonpath='{.metadata.annotations.lab/cidrs}' 2>/dev/null | grep -qx "$cidrs"; then
+    log "KWOK serving certificate from the cluster CA (pod IPs of: $cidrs)"
+    local san; san="$(python3 -c 'import ipaddress,sys; print(",".join("IP:%s" % h for c in sys.argv[1:] for h in ipaddress.ip_network(c).hosts()))' $cidrs)"
+    openssl ecparam -name prime256v1 -genkey -noout -out "$d/tls.key" 2>/dev/null
+    openssl req -new -key "$d/tls.key" -subj "/O=system:nodes/CN=system:node:kwok-controller" \
+      -addext "subjectAltName=$san" -out "$d/tls.csr"
+    kubectl delete csr kwok-controller-serving --ignore-not-found >/dev/null
+    kubectl apply -f - >/dev/null <<EOF
+apiVersion: certificates.k8s.io/v1
+kind: CertificateSigningRequest
+metadata: { name: kwok-controller-serving }
+spec:
+  request: $(base64 < "$d/tls.csr" | tr -d '\n')
+  signerName: kubernetes.io/kubelet-serving
+  usages: [digital signature, server auth]
+EOF
+    kubectl certificate approve kwok-controller-serving >/dev/null
+    local i; for i in $(seq 1 20); do
+      kubectl get csr kwok-controller-serving -o jsonpath='{.status.certificate}' | base64 -d > "$d/tls.crt" 2>/dev/null
+      [[ -s "$d/tls.crt" ]] && break; sleep 1
+    done
+    [[ -s "$d/tls.crt" ]] || die "the CSR was approved but not signed"
+    kubectl -n kube-system create secret tls kwok-kubelet-tls --cert="$d/tls.crt" --key="$d/tls.key" --dry-run=client -o yaml \
+      | kubectl annotate --local -f - lab/cidrs="$cidrs" -o yaml | kubectl apply -f - >/dev/null
+  fi
+  rm -rf "$d"
+  # strategic merge: idempotent (volumes and mounts merge by name), and a no-op when nothing changed
+  kubectl -n kube-system patch deploy kwok-controller --type=strategic -p '{"spec":{
+    "strategy":{"type":"Recreate","rollingUpdate":null},
+    "template":{"spec":{"hostNetwork":null,"nodeSelector":{"node-role.kubernetes.io/worker":"worker"},
+      "containers":[{"name":"kwok-controller",
+        "args":["--config=/root/.kwok/kwok.yaml","--node-ip=$(POD_IP)","--tls-cert-file=/etc/kwok-tls/tls.crt","--tls-private-key-file=/etc/kwok-tls/tls.key"],
+        "volumeMounts":[{"name":"kwok-tls","mountPath":"/etc/kwok-tls","readOnly":true}]}],
+      "volumes":[{"name":"kwok-tls","secret":{"secretName":"kwok-kubelet-tls"}}]}}}}' >/dev/null
+  kubectl -n kube-system rollout status deploy/kwok-controller --timeout=180s >/dev/null
+  kwok_kubelet_sync
+}
+
+kwok_kubelet_sync() {   # every fake node: InternalIP = KWOK's pod IP now, plus where metrics-server finds its usage
+  local ip n cur path
+  ip="$(kubectl -n kube-system get pods -l app=kwok-controller --field-selector=status.phase=Running \
+    -o jsonpath='{.items[0].status.podIP}' 2>/dev/null)" || return 0
+  [[ -n $ip ]] || return 0
+  kubectl get nodes -l type=kwok -o jsonpath='{range .items[*]}{.metadata.name} {.status.addresses[?(@.type=="InternalIP")].address} {.metadata.annotations.metrics\.k8s\.io/resource-metrics-path}{"\n"}{end}' \
+  | while read -r n cur path; do
+      [[ $cur == "$ip" ]] || kubectl patch node "$n" --subresource=status --type=merge \
+        -p "{\"status\":{\"addresses\":[{\"type\":\"InternalIP\",\"address\":\"$ip\"},{\"type\":\"Hostname\",\"address\":\"$n\"}]}}" >/dev/null
+      [[ -n $path ]] || kubectl annotate node "$n" metrics.k8s.io/resource-metrics-path="/metrics/nodes/$n/metrics/resource" >/dev/null
+    done
 }
 kwok_down() {   # only once neither fake fleet is left
   [[ -n "$(kubectl get nodes -l type=kwok -o name 2>/dev/null)" ]] && return 0
+  kubectl delete -f "https://github.com/kubernetes-sigs/kwok/releases/download/$KWOK_VERSION/metrics-usage.yaml" --ignore-not-found
+  kubectl -n kube-system delete secret kwok-kubelet-tls --ignore-not-found; kubectl delete csr kwok-controller-serving --ignore-not-found
   kubectl delete -f "https://github.com/kubernetes-sigs/kwok/releases/download/$KWOK_VERSION/stage-fast.yaml" --ignore-not-found
   kubectl delete -f "https://github.com/kubernetes-sigs/kwok/releases/download/$KWOK_VERSION/kwok.yaml" --ignore-not-found
 }
@@ -311,6 +379,7 @@ gpu_sync() {
   if ! gpu_ready; then echo "(cluster/gpu-sim not reachable: state saved in gpu/state.json; 'gpu ssh' works offline)"; return 0; fi
   kubectl -n gpu-sim create configmap gpusim-state --from-file=state.json="$GPUSIM_STATE" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kwok_kubelet_sync
   local n
   for n in $(gpusim nodes); do
     kubectl patch node "$n" --subresource=status --type=merge -p "$(gpusim status-patch "$n")" >/dev/null
@@ -437,6 +506,7 @@ ceph_sync() {
   if ! ceph_ready; then echo "(cluster/ceph-sim not reachable: state saved in ceph/state.json; 'ceph ssh' works offline)"; return 0; fi
   kubectl -n ceph-sim create configmap cephsim-state --from-file=state.json="$CEPHSIM_STATE" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kwok_kubelet_sync
 }
 
 ceph() {

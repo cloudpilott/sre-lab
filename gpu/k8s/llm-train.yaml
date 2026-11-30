@@ -21,6 +21,9 @@ spec:
   template:
     metadata:
       labels: { app: llm-train }
+      annotations:                      # what KWOK reports to metrics-server (kubectl top) for each fake pod
+        kwok.x-k8s.io/usage-cpu: "88"
+        kwok.x-k8s.io/usage-memory: "1300Gi"
     spec:
       nodeSelector:
         type: kwok
