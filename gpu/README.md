@@ -109,4 +109,19 @@ a `README.md` with the ticket and a hidden answer. Diff any of them against `00-
 - A node with no running `llm-train` pod (drained) counts as idle, so `dcgmi diag` only runs after you
   `kubectl drain <node> --ignore-daemonsets`, as on real hardware.
 - KWOK nodes can't run containers. The exporter runs on w1/w2 and serves all 8 fake nodes (label `Hostname`).
+
+### The fake kubelet (KWOK) and what talks to it
+One `kwok-controller` pod plays the kubelet for all 14 fake nodes (GPU and Ceph). Kubernetes components connect to it
+like to a kubelet, so `lab.sh` (`kwok_kubelet`) wires it like one:
+
+| Problem out of the box | What the lab does |
+|---|---|
+| Its TLS certificate is a placeholder (`O=Acme Co`, valid for `127.0.0.1` only), so metrics-server rejects it | A serving certificate from the **cluster CA** via the CSR API (`signerName: kubernetes.io/kubelet-serving`), valid for every pod IP the workers can assign. A KWOK restart doesn't invalidate it |
+| Fake nodes keep the pod IP KWOK had when they were created: after a KWOK restart they point at an address that no longer exists (`no route to host`) | `kwok_kubelet_sync` sets every fake node's `InternalIP` to KWOK's current pod IP. It runs on `./lab.sh start` and on every `gpu`/`ceph` command |
+| metrics-server asks for `/metrics/resource`, which KWOK serves per node under another path (`404`) | KWOK's `metrics-usage.yaml` plus a `metrics.k8s.io/resource-metrics-path` annotation per node. `llm-train` pods declare their usage (`kwok.x-k8s.io/usage-cpu`), so `kubectl top nodes` shows the H100 nodes busy |
+| KWOK on cp1 meant a busy control plane stalled every fake node's lease at once (pods stuck NotReady) | KWOK runs on the workers |
+
+Known limit: `kubectl logs` / `exec` on pods of fake nodes fail with `proxy error ... 502`. The k3s API server reaches
+kubelets through a tunnel to the agent on the named node, and fake nodes have no agent. Use `./lab.sh gpu ssh`.
+Ceph nodes run no pods, so `kubectl top nodes` shows `<unknown>` for them: there is no usage to report.
 - The output formats follow the real tools closely, but they aren't byte-exact. The kernel `mlx5` lines in particular are approximate.
