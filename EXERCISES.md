@@ -136,6 +136,23 @@ Reference: `runbooks/gpu-passthrough.md`, `gpu/README.md` → *GPU passthrough*.
 59. **The mode-change SOP.** Write the steps to take a node from container to VM mode and back with no failed customer pods:
     drain, label, verify (host and Kubernetes), start the VM, accept it (what do you run inside the guest?), hand over.
 
+## Level 10 — CI/CD: GitHub Actions → Argo CD → canary (`./lab.sh cicd`)
+Reference: `gitops/README.md`. Setup: `./lab.sh cicd up`, then `./lab.sh cicd watch` in a second terminal.
+60. **Follow one release.** `./lab.sh cicd release 6.17.0`, open a PR and merge it once CI is green. Write a timeline
+    with timestamps: PR opened, CI finished, merge, Argo CD sync, canary pod Ready, each analysis value, 60%, 100%. Where
+    did the time go, and what would you change to make it faster without making it riskier?
+61. **CI says no.** On a branch, remove the memory limit from `rollout.yaml` and push. Which check fails, what does it
+    say, and why does that rule matter on a node that also runs other customers' pods? Then try `newTag: latest`.
+62. **Bad release.** `./lab.sh cicd release 6.17.0 --buggy` and ship it. Which analysis values stopped it, how many users
+    saw errors (estimate from the traffic split and duration), and what state are Argo CD and the Rollout left in?
+    Recover the GitOps way.
+63. **Drift.** `kubectl -n apps scale rollout web --replicas=1`, then `kubectl -n apps delete svc web-canary`. What
+    happens, how fast, and where in Argo CD can you see it? When would you turn `selfHeal` off, and what replaces it?
+64. **Tune the gate.** The analysis needs 30 s of delay and 2 failures to abort. Work out the worst case: how long a
+    release that fails every request runs at 20%. Change one setting to halve it and say what it costs you.
+65. **Upgrade the platform itself.** Write the PR plan for upgrading Argo CD by one minor version in this lab: what you read
+    first, how you test it, what breaks if the controller is down for 5 minutes (and what doesn't), and the rollback.
+
 ## Postmortem template
 ```
 Title / date / severity

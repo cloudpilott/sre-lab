@@ -29,3 +29,4 @@ terraform/**/tfplan
 # Simulated Slurm and NetBox runtime state (recreated by ./lab.sh slurm|netbox clear)
 slurm/state.json
 netbox/state.json
+.ci-venv/

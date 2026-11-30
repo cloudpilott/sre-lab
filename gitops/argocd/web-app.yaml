@@ -1,0 +1,34 @@
+# Argo CD Application: "keep namespace apps equal to gitops/apps/web on <branch>". lab.sh fills in the repo, the
+# branch and the cluster's domain (./lab.sh cicd up). automated + selfHeal: a hand edit in the cluster is reverted.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io     # deleting the Application deletes what it deployed
+spec:
+  project: default
+  source:
+    repoURL: __REPO__
+    targetRevision: __REV__
+    path: gitops/apps/web
+    kustomize:
+      patches:
+        - target: { kind: Ingress, name: web }
+          patch: |
+            - op: replace
+              path: /spec/rules/0/host
+              value: web.__DOMAIN__
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: apps
+  syncPolicy:
+    automated:
+      prune: true          # a file removed from Git is removed from the cluster
+      selfHeal: true       # drift (kubectl edit / scale) is put back within seconds
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 3
+      backoff: { duration: 10s, factor: 2, maxDuration: 1m }

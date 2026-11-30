@@ -1,0 +1,37 @@
+# CI for the lab: every PR and every push to main. A release is a PR that changes gitops/apps/web; once it
+# merges, Argo CD (in the cluster) syncs it and Argo Rollouts canaries it. CI never touches the cluster.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz \
+            | tar -xz -C /usr/local/bin kubeconform
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_wrapper: false }
+      - name: Lint, render, validate, policy
+        run: ci/check.sh
+      - name: Release preview (what Argo CD will change)
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add -q "$RUNNER_TEMP/base" "origin/${{ github.base_ref }}"
+          { echo '### Release preview: `gitops/apps/web`'; echo
+            echo 'Rendered manifests, base branch vs this PR. Argo CD applies exactly this diff after merge.'; echo
+            echo '```diff'
+            if [ -d "$RUNNER_TEMP/base/gitops/apps/web" ]; then
+              diff -u <(kubectl kustomize "$RUNNER_TEMP/base/gitops/apps/web") <(kubectl kustomize gitops/apps/web) || true
+            else
+              echo "+ new app: gitops/apps/web"
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

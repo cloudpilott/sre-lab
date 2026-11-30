@@ -1,0 +1,31 @@
+# web: what clients use (all pods, so traffic splits by replica count).
+# web-stable / web-canary: Argo Rollouts adds the pod-template hash to their selectors, so Prometheus can
+# measure the canary on its own (the ServiceMonitor scrapes these two).
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector: { app: web }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-stable
+  labels: { app: web, metrics: "true" }
+spec:
+  selector: { app: web }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-canary
+  labels: { app: web, metrics: "true" }
+spec:
+  selector: { app: web }
+  ports:
+    - { name: http, port: 80, targetPort: http }

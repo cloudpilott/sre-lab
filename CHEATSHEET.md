@@ -65,6 +65,26 @@ k diff -f nginx.yaml; k apply -f nginx.yaml; k delete -f nginx.yaml
 ```
 **Try:** Run `./lab.sh load` and watch the HPA scale podinfo. What triggered it, and how long until it scaled back down?
 
+## 3b. GitOps and canary (`./lab.sh cicd up`)
+```bash
+k get applications -n argocd                       # SYNC STATUS / HEALTH per app
+k describe application web -n argocd | tail -20    # last sync, operation result, conditions
+k annotate application web -n argocd argocd.argoproj.io/refresh=hard --overwrite   # read Git now
+k get rollout web -n apps                          # DESIRED / CURRENT / UP-TO-DATE / AVAILABLE
+k get rs -n apps -L rollouts-pod-template-hash     # one ReplicaSet per release: stable vs canary
+k get analysisrun -n apps                          # one per release; Failed = the gate stopped it
+k get analysisrun -n apps <name> -o jsonpath='{.status.metricResults[0].measurements[*].value}'
+k get endpoints -n apps web-stable web-canary      # which pods each Service points at, right now
+```
+| Situation | Do this (the GitOps way) |
+|---|---|
+| Bad version aborted, app Degraded | `git revert <release commit>` and push. Don't `kubectl edit` the Rollout: selfHeal undoes it |
+| Canary looks good, want it out now | `./lab.sh cicd promote` (skips the remaining steps; analysis has already passed) |
+| App `OutOfSync` but nothing deploys | `k describe application web -n argocd`: a bad manifest, a missing CRD, or automated sync turned off |
+| `Synced` but old pods still running | It's the Rollout, not Argo CD: `k get rollout web -n apps -o yaml` → `status.message` |
+
+**Try:** `./lab.sh cicd release 6.17.0 --buggy`, ship it, and read `status.message` on the Rollout once it stops.
+
 ## 4. Nodes and scheduling (core skill for GPU clusters)
 ```bash
 k get nodes -L type,nvidia.com/gpu.product,topology.kubernetes.io/zone
@@ -228,6 +248,7 @@ Drill flow: same as section 10 with `./lab.sh ceph drill 1` → `ceph -s` → `c
 | 11 | `ib-degraded`, `ib-congestion`, `nvlink` (catch it within 20 min) |
 | 12–13 | `./lab.sh gpu drill 2` and `3` blind, time yourself, write a postmortem for one |
 | 14 | EXERCISES.md drill 27: redesign the Xid alerts with recording rules and routing |
+| bonus | Section 3b: `./lab.sh cicd up`, EXERCISES.md Level 10 (one release, one bad release, one drift) |
 
 **Week 3 (Ceph, section 11):**
 | Day | Do |

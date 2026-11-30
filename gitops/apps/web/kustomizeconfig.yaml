@@ -1,0 +1,7 @@
+# Teach kustomize that a Rollout has a pod template like a Deployment: rewrite the hashed ConfigMap name.
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - path: spec/template/spec/containers/envFrom/configMapRef/name
+        kind: Rollout
