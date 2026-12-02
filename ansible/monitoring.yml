@@ -1,0 +1,6 @@
+---
+- name: Monitoring and logging agents are running and reachable
+  hosts: lab_vms
+  become: true
+  roles:
+    - role: monitoring

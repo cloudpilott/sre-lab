@@ -1,0 +1,6 @@
+---
+- name: Base OS settings for every node
+  hosts: lab_vms
+  become: true
+  roles:
+    - role: base

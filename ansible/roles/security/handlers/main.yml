@@ -1,0 +1,16 @@
+---
+# Both listen to the same notification and run in this order: never reload sshd with a config it can't parse.
+- name: Check sshd config
+  ansible.builtin.command: sshd -t
+  changed_when: false
+  listen: Sshd config changed
+
+- name: Reload sshd
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  listen: Sshd config changed
+
+- name: Load audit rules
+  ansible.builtin.command: augenrules --load
+  changed_when: true

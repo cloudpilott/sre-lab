@@ -1,0 +1,4 @@
+# Managed by Ansible (roles/base). Local changes are overwritten.
+{% for k, v in base_sysctl | dictsort %}
+{{ k }} = {{ v }}
+{% endfor %}

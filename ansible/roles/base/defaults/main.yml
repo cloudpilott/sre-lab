@@ -1,0 +1,12 @@
+---
+# Kernel settings for every node. GPU nodes add their own (see roles/gpu_standard).
+base_sysctl:
+  fs.inotify.max_user_instances: 1024      # kubelet + many containers
+  fs.inotify.max_user_watches: 1048576
+  net.core.rmem_max: 268435456             # large socket buffers: storage traffic, NCCL socket fallback
+  net.core.wmem_max: 268435456
+  vm.max_map_count: 262144
+
+base_journal_max: 500M
+# Unattended upgrades must never move the locked versions (kernel, GPU driver, OFED): those change only through a reviewed PR.
+base_upgrade_blocklist: ["linux-", "nvidia-", "libnvidia-", "cuda-", "mlnx-", "doca-", "datacenter-gpu-manager"]

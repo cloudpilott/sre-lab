@@ -1,0 +1,5 @@
+# Python tools for CI and Ansible, installed into .ci-venv by ci/check.sh and ./lab.sh ansible setup.
+# Pinned so CI and laptops lint with the same rules. ansible-core 2.15 supports Python 3.9-3.11 controllers.
+PyYAML==6.0.3
+ansible-core==2.15.13
+ansible-lint==6.22.2

@@ -1,0 +1,56 @@
+---
+# sshd reads the first value it finds, and Ubuntu includes sshd_config.d/*.conf at the top: 10- wins over 60-cloudimg.
+- name: SSH hardening
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-lab-hardening.conf
+    content: |
+      # Managed by Ansible (roles/security)
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      X11Forwarding no
+      MaxAuthTries 3
+      LoginGraceTime 30
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Sshd config changed
+
+- name: Audit daemon
+  ansible.builtin.apt:
+    name: auditd
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+
+- name: Audit rules for security-relevant files
+  ansible.builtin.copy:
+    dest: /etc/audit/rules.d/90-lab.rules
+    content: |
+      ## Managed by Ansible (roles/security). Query: ausearch -k <key>
+      -w /etc/ssh/sshd_config -p wa -k sshd
+      -w /etc/ssh/sshd_config.d/ -p wa -k sshd
+      -w /etc/sudoers -p wa -k sudoers
+      -w /etc/sudoers.d/ -p wa -k sudoers
+      -w /etc/rancher/ -p wa -k k8s-config
+      -w /usr/local/bin/k3s -p x -k k8s-binary
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Load audit rules
+
+- name: Look for the cluster admin kubeconfig
+  ansible.builtin.stat:
+    path: /etc/rancher/k3s/k3s.yaml
+  register: security_kubeconfig
+  when: inventory_hostname in groups['control_plane']
+
+# It holds cluster-admin credentials. k3s writes it with --write-kubeconfig-mode at every start, so lab.sh installs
+# with 600 too; this task fixes clusters built before that change.
+- name: Cluster admin kubeconfig readable by root only
+  ansible.builtin.file:
+    path: /etc/rancher/k3s/k3s.yaml
+    mode: "0600"
+  when:
+    - inventory_hostname in groups['control_plane']
+    - security_kubeconfig.stat.exists | default(false)

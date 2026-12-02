@@ -230,6 +230,22 @@ PromQL: `(ceph_osd_up == 0) * on(ceph_daemon) group_left(hostname) ceph_osd_meta
 `ceph_health_detail == 1` (active checks) · `topk(5, ceph_osd_commit_latency_ms)` · `ceph_osd_stat_bytes_used / ceph_osd_stat_bytes`.
 Drill flow: same as section 10 with `./lab.sh ceph drill 1` → `ceph -s` → `ceph health detail` → host shell → write the fix → `./lab.sh ceph reveal` → `./lab.sh ceph clear`.
 
+## 12. Delivery commands (L10, BMC, Ansible, IST)
+| Command | What it answers |
+|---|---|
+| `./lab.sh gpu l10 check` | Does every vendor pack meet the PO and match NetBox? (RMA / RETEST / DATA / UPDATE) |
+| `./lab.sh gpu l10 show <node> --json` | The raw evidence: every run, per-GPU temps, PCIe widths, GUIDs |
+| `./lab.sh gpu bmc audit` | Which BIOS / iDRAC settings differ from the standard, per node |
+| `./lab.sh gpu bmc get <node> /redfish/v1/Systems/System.Embedded.1/Bios` | Current BIOS attributes (`/Bios/Settings` = staged) |
+| `./lab.sh gpu bmc get <node> /redfish/v1/Managers/iDRAC.Embedded.1/Jobs` | Config jobs waiting for a reboot |
+| `./lab.sh gpu bmc ipmi <node> sel list` / `chassis status` | Hardware event log, power restore policy |
+| `./lab.sh gpu bmc apply --dry-run` → `apply` → `reboot <node>` | Fix: review the requests, stage, run the jobs in POST |
+| `./lab.sh ansible check` → `apply` → `report` | Dry run with diff, apply, the timing of every task |
+| `./lab.sh ansible gpu` | GPU fleet (NetBox inventory) vs the locked versions |
+| `./lab.sh ist` / `--quick` / `--only IST-09` | The whole system together, HA, backup/restore |
+
+Order on a real delivery: L10 review → BMC standard → MAAS deploy → Ansible → ATP → IST → handover.
+
 ---
 
 ## 2-week practice plan

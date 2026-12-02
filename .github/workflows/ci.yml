@@ -17,9 +17,12 @@ jobs:
         run: |
           curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz \
             | tar -xz -C /usr/local/bin kubeconform
+      # ansible-core 2.15 (pinned in ci/requirements.txt, same as the laptop) supports Python 3.9-3.11
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
       - uses: hashicorp/setup-terraform@v3
         with: { terraform_wrapper: false }
-      - name: Lint, render, validate, policy
+      - name: Lint, render, validate, policy, Ansible, delivery standards
         run: ci/check.sh
       - name: Release preview (what Argo CD will change)
         if: github.event_name == 'pull_request'

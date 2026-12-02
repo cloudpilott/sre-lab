@@ -9,12 +9,15 @@ step() { printf '\n\033[1;34m--- %s\033[0m\n' "$*"; }
 ok()   { printf '\033[32mPASS\033[0m %s\n' "$*"; }
 bad()  { printf '\033[31mFAIL\033[0m %s\n' "$*"; fail=1; }
 
-# PyYAML for the policy check (preinstalled on most CI images; a throwaway venv otherwise)
-PY=python3
-if ! $PY -c 'import yaml' 2>/dev/null; then
-  [[ -x .ci-venv/bin/python ]] || { python3 -m venv .ci-venv && .ci-venv/bin/pip install -q --disable-pip-version-check pyyaml; }
-  PY=.ci-venv/bin/python
+# Pinned Python tools (PyYAML for the policy check, ansible-core + ansible-lint) in a throwaway venv,
+# reinstalled when ci/requirements.txt changes. Same versions in GitHub Actions and on a laptop.
+want="$(shasum ci/requirements.txt | cut -c1-12)"
+if [[ ! -x .ci-venv/bin/python || "$(cat .ci-venv/.req 2>/dev/null)" != "$want" ]]; then
+  [[ -x .ci-venv/bin/python ]] || python3 -m venv .ci-venv
+  .ci-venv/bin/pip install -q --disable-pip-version-check -r ci/requirements.txt && echo "$want" > .ci-venv/.req
 fi
+PY=.ci-venv/bin/python
+VBIN="$PWD/.ci-venv/bin"
 
 CRDS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 schema() {   # $1 = rendered file
@@ -45,14 +48,30 @@ if command -v helm >/dev/null; then
 else echo "helm not installed: skipped"; fi
 
 step "Simulators and scripts: syntax"
-if bash -n lab.sh ci/check.sh && python3 -m py_compile gpu/*.py ceph/*.py slurm/*.py netbox/*.py ci/policy.py; then
+if bash -n lab.sh ci/check.sh && python3 -m py_compile gpu/*.py ceph/*.py slurm/*.py netbox/*.py ist/*.py ci/policy.py ansible/callback_plugins/*.py; then
   ok "lab.sh and Python simulators compile"
 else bad "syntax"; fi
 find . -name __pycache__ -path './gpu/*' -o -name __pycache__ -path './ceph/*' -o -name __pycache__ -path './slurm/*' \
-  -o -name __pycache__ -path './netbox/*' -o -name __pycache__ -path './ci/*' | xargs rm -rf
+  -o -name __pycache__ -path './netbox/*' -o -name __pycache__ -path './ci/*' -o -name __pycache__ -path './ist/*' \
+  -o -name __pycache__ -path './ansible/*' | xargs rm -rf
 
 step "NetBox source of truth: validate"
 if python3 netbox/sot.py validate; then ok "sot.json"; else bad "netbox validate"; fi
+
+step "Ansible: syntax check + ansible-lint (production profile)"
+if (cd ansible && ANSIBLE_CONFIG=ansible.cfg PATH="$VBIN:$PATH" ansible-playbook --syntax-check site.yml >/dev/null 2>&1) \
+   && (cd ansible && ANSIBLE_CONFIG=ansible.cfg PATH="$VBIN:$PATH" ansible-lint -q); then
+  ok "ansible playbooks"
+else bad "ansible (run: ./lab.sh ansible lint)"; fi
+
+step "Delivery standards: a clean fleet passes L10 review, BMC audit and the simulator part of the IST"
+T="$(mktemp -d)"
+if L10_DIR="$T/l10" BMC_STATE="$T/bmc.json" python3 gpu/l10.py check --no-files >/dev/null \
+   && L10_DIR="$T/l10" BMC_STATE="$T/bmc.json" python3 gpu/bmc.py audit --no-files >/dev/null \
+   && L10_DIR="$T/l10" BMC_STATE="$T/bmc.json" python3 ist/ist.py --quick --no-files; then
+  ok "l10-requirements.json, bmc-standard.json and the IST agree with NetBox and the locked versions"
+else bad "delivery standards (a standard file and NetBox disagree, or a simulator broke)"; fi
+rm -rf "$T"
 
 step "Terraform: fmt"
 if command -v terraform >/dev/null; then

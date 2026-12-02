@@ -1,0 +1,8 @@
+---
+# The GPU nodes are simulated: group_vars/gpu.yml sets a local connection and every "on the node" command runs
+# through gpu/gpusim.py. On real hardware the same tasks run over SSH with the real commands.
+- name: GPU nodes match the build standard (locked versions, services, modules)
+  hosts: gpu
+  gather_facts: false
+  roles:
+    - role: gpu_standard

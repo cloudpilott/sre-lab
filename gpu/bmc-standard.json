@@ -1,0 +1,30 @@
+{
+  "_comment": "Standard BMC (iDRAC) and BIOS settings for the H100 GPU nodes (frozen design). gpu/bmc.py audits every node against this file over Redfish and can apply it. Attribute names follow Dell iDRAC/BIOS conventions; the lab simulates the BMCs. BIOS and iDRAC firmware versions come from gpu/locked-versions.json. Change only through a reviewed PR.",
+  "bios": {
+    "BootMode": "Uefi",
+    "SysProfile": "PerfOptimized",
+    "ProcCStates": "Disabled",
+    "LogicalProc": "Enabled",
+    "ProcVirtualization": "Enabled",
+    "SriovGlobalEnable": "Enabled",
+    "MmioAbove4Gb": "Enabled",
+    "AcPwrRcvry": "Last",
+    "PxeDev1EnDis": "Enabled"
+  },
+  "boot_order_first": "NIC.PxeDevice.1-1",
+  "manager": {
+    "NTP.ProtocolEnabled": true,
+    "NTP.NTPServers": [
+      "ntp1.dc1.lab",
+      "ntp2.dc1.lab"
+    ],
+    "IPMI.ProtocolEnabled": false,
+    "SSH.ProtocolEnabled": true,
+    "Syslog.Server": "syslog.dc1.lab",
+    "TimeZone": "UTC"
+  },
+  "event_subscription": "https://alerts.dc1.lab/redfish-events",
+  "accounts": {
+    "password_source": "vault"
+  }
+}

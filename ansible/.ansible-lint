@@ -1,0 +1,7 @@
+---
+# ansible-lint config (CI runs it with the versions pinned in ci/requirements.txt)
+profile: production
+offline: true
+exclude_paths:
+  - reports/
+  - inventory/lab.yml

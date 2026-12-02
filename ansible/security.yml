@@ -1,0 +1,6 @@
+---
+- name: Node-level security controls
+  hosts: lab_vms
+  become: true
+  roles:
+    - role: security
