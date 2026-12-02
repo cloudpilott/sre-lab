@@ -30,3 +30,14 @@ terraform/**/tfplan
 slurm/state.json
 netbox/state.json
 .ci-venv/
+
+# Ansible: lab SSH key, generated inventory, run reports
+.lab-ssh/
+ansible/inventory/lab.yml
+ansible/reports/
+
+# L10 evidence packs, BMC and IST runtime state (recreated by their clear commands)
+gpu/l10/
+gpu/bmc-state.json
+ist/reports/
+ist/state.json

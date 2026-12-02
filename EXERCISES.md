@@ -153,6 +153,30 @@ Reference: `gitops/README.md`. Setup: `./lab.sh cicd up`, then `./lab.sh cicd wa
 65. **Upgrade the platform itself.** Write the PR plan for upgrading Argo CD by one minor version in this lab: what you read
     first, how you test it, what breaks if the controller is down for 5 minutes (and what doesn't), and the rollback.
 
+## Level 11 — Delivery II: vendor evidence, BMCs, automation, IST
+References: `gpu/README.md` (L10, BMC), `ansible/README.md`, `ist/README.md`.
+66. **Read a vendor pack.** `./lab.sh gpu l10 show h100-03 --json`. Find, without the checker: the burn-in length, the
+    hottest GPU, the intra-node NCCL busbw and the vendor's own pass mark. Why does the PO set a higher bar than the vendor?
+67. **Reject with reasons.** `./lab.sh gpu l10 drill 3` three times. For every finding write the one-line message to the
+    vendor and its category (RMA / RETEST / DATA / UPDATE) **before** you run `check`. Where did you disagree with the tool?
+68. **The PASS that isn't.** Find a drill where the vendor's result says PASS and you still reject the server. Explain to
+    a project manager, in two sentences, why a re-run that passed doesn't clear the first failure.
+69. **New delivery.** `./lab.sh gpu bmc factory`, then `audit`. Which deviations affect performance, which security,
+    which provisioning (MAAS)? `apply --dry-run`, read every request, then `apply`. Why does the audit still fail? Finish it.
+70. **BMC drills.** `./lab.sh gpu bmc drill` until you've seen all twelve. Solve each with Redfish GETs and `ipmi` first,
+    and write the first path that gave it away. Which ones need a reboot to fix, and what must happen before that reboot?
+71. **Dry run first.** `./lab.sh ansible setup`, then `./lab.sh ansible check`. Read the diff for cp1: which change has
+    the biggest blast radius if it's wrong, and what in the playbook protects against it? Then `apply` and run it again:
+    what does `changed=0` prove?
+72. **Time the automation.** After an apply, `./lab.sh ansible report`. Which task is the slowest, and what would you change
+    to make the next 100-node run faster? Inject `fw-drift` on a GPU node and run `./lab.sh ansible gpu`.
+73. **First IST.** `./lab.sh ist`. For every FAIL and WARN: is it a real gap or a test problem? Fix the real ones (hint:
+    exercise 5, a PodDisruptionBudget, Git) and rerun until it's clean. Which tests are simulated and which are real?
+74. **IST under fault.** Inject one GPU, one Ceph and one NetBox fault, run `./lab.sh ist --quick`, and map each failure
+    back to its fault. Which fault did the IST *not* catch, and which earlier stage (L10, BMC, ATP) should have?
+75. **Restore for real.** Write the runbook to restore the k3s datastore from `/var/backups/k3s/` on cp1 (stop, copy,
+    remove WAL/SHM, start, verify). Take a `./lab.sh snapshot` first, then do it. What is the RPO with one backup per IST run?
+
 ## Postmortem template
 ```
 Title / date / severity

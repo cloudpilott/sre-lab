@@ -1,0 +1,10 @@
+---
+# Everything, in the order a new node gets it. Dry run first: ./lab.sh ansible check
+- name: Base OS settings
+  ansible.builtin.import_playbook: base.yml
+- name: Security controls
+  ansible.builtin.import_playbook: security.yml
+- name: Monitoring and logging agents
+  ansible.builtin.import_playbook: monitoring.yml
+- name: GPU node build standard
+  ansible.builtin.import_playbook: gpu-standard.yml

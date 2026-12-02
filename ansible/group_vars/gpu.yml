@@ -1,0 +1,6 @@
+---
+# Simulated hosts: no SSH. Tasks run on the controller and ask gpu/gpusim.py what the node would answer.
+ansible_connection: local
+ansible_python_interpreter: "{{ ansible_playbook_python }}"
+gpusim: "python3 {{ lab_root }}/gpu/gpusim.py"
+ntp_servers: [ntp1.dc1.lab, ntp2.dc1.lab]

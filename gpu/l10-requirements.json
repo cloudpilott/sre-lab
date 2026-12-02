@@ -1,0 +1,25 @@
+{
+  "_comment": "What the manufacturer's L10 (rack-level system test) evidence must show before a server is accepted on site. Agreed in the purchase order; change only through a reviewed PR. gpu/l10.py checks every evidence pack against this file and against NetBox.",
+  "required_tests": ["memtest", "cpu_stress", "gpu_burnin", "dcgm_diag", "nccl_intra", "pcie_link", "ib_link", "psu"],
+  "evidence_max_age_days": 90,
+  "memtest_hours_min": 4,
+  "cpu_stress_hours_min": 4,
+  "gpu_burnin_hours_min": 24,
+  "gpu_max_temp_c": 87,
+  "dcgm_level": 3,
+  "nccl_intra_busbw_gbps_min": 450,
+  "inventory": {
+    "model": "PowerEdge XE9680",
+    "gpus": 8,
+    "gpu_model": "NVIDIA H100 80GB HBM3",
+    "dimms": 32,
+    "dimm_gb": 64,
+    "hcas": 8,
+    "psus": 6,
+    "nvme": 8
+  },
+  "pcie": {"gen": 5, "width": 16},
+  "ib_rate_gbps": 400,
+  "firmware_note": "Firmware older than gpu/locked-versions.json is expected from the factory: it is updated on site (BMC audit + Ansible). Only a version below firmware_min is a defect.",
+  "firmware_min": {"bios": "2.3.5", "idrac": "7.10.70.00", "hca_fw": "28.42.1000"}
+}

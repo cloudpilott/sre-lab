@@ -1,0 +1,56 @@
+---
+- name: Load the build standard
+  ansible.builtin.set_fact:
+    gpu_locked: "{{ lookup('ansible.builtin.file', lab_root + '/gpu/locked-versions.json') | from_json }}"
+
+# On hardware: nvidia-smi, modinfo nvidia_fs, ofed_info, flint, dmidecode, racadm. The simulator answers all of them in one call.
+- name: Read installed versions
+  ansible.builtin.command: "{{ gpusim }} versions {{ inventory_hostname }}"
+  register: gpu_versions_out
+  changed_when: false
+  check_mode: false
+
+- name: Compare with the locked versions
+  ansible.builtin.set_fact:
+    gpu_drift: >-
+      {%- set d = [] -%}
+      {%- set have_all = gpu_versions_out.stdout | from_json -%}
+      {%- for k, want in gpu_locked.items() if not k.startswith('_') -%}
+        {%- set have = have_all[k] -%}
+        {%- if have is string or have is none -%}
+          {%- if have != want -%}{%- set _ = d.append(k ~ ' ' ~ (have | string) ~ ' (locked ' ~ want ~ ')') -%}{%- endif -%}
+        {%- else -%}
+          {%- for h in have -%}
+            {%- if h != want -%}{%- set _ = d.append(k ~ '[' ~ loop.index0 ~ '] ' ~ h ~ ' (locked ' ~ want ~ ')') -%}{%- endif -%}
+          {%- endfor -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ d }}
+
+- name: Fabric Manager state
+  ansible.builtin.command: "{{ gpusim }} run {{ inventory_hostname }} 'systemctl is-active nvidia-fabricmanager'"
+  register: gpu_fm
+  changed_when: false
+  check_mode: false
+
+- name: Loaded kernel modules
+  ansible.builtin.command: "{{ gpusim }} run {{ inventory_hostname }} lsmod"
+  register: gpu_lsmod
+  changed_when: false
+  check_mode: false
+
+- name: Node matches the build standard
+  ansible.builtin.assert:
+    that:
+      - gpu_drift | length == 0
+      - gpu_fm.stdout | trim == "active"
+      - "'nvidia_fs' in gpu_lsmod.stdout"
+      - "'nvidia_peermem' in gpu_lsmod.stdout"
+    fail_msg: >-
+      {{ inventory_hostname }} is off-standard:
+      {{ (gpu_drift + ([] if gpu_fm.stdout | trim == 'active' else ['nvidia-fabricmanager ' ~ gpu_fm.stdout | trim])
+          + ([] if 'nvidia_fs' in gpu_lsmod.stdout else ['nvidia_fs not loaded (GDS in compat mode)'])) | join('; ') }}.
+      Remediation: drain, install the locked packages / firmware from the PR-approved repo, reboot, rerun
+      ./lab.sh gpu compliance {{ inventory_hostname }}.
+    success_msg: "{{ inventory_hostname }} matches gpu/locked-versions.json"
+    quiet: true

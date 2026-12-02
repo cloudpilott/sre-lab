@@ -81,6 +81,43 @@ It also checks the handover gates in NetBox (`netbox/sot.py`: data valid, cablin
 in Slurm (`slurm/slurmsim.py`: nodes idle, no drains). Output: `gpu/reports/acceptance-<tenant>-<time>.md` + `.html`. Any failed
 gate makes it a DRAFT and exits 1. The internal ATP report is the evidence. The acceptance report is what the customer signs.
 
+## Manufacturer L10 evidence (`l10.py`)
+Before servers ship, the manufacturer tests each one at rack level ("L10") and sends an evidence pack. `./lab.sh gpu l10 check`
+reviews the 8 packs (`gpu/l10/<node>.json`) **before the trucks arrive**, against two things:
+
+- the purchase order's requirements, `gpu/l10-requirements.json`: required tests, 24 h burn-in, DCGM level 3, NCCL ≥ 450 GB/s,
+  inventory counts (32 DIMMs, 8 GPUs, 8 HCAs, 6 PSUs), evidence age, minimum firmware
+- NetBox: serial for that rack position, BMC MAC, PXE MAC, every InfiniBand GUID
+
+Each finding gets a category: **RMA** (faulty or missing part), **RETEST** (the evidence doesn't prove the requirement),
+**DATA** (doesn't match NetBox), **UPDATE** (firmware below the design minimum) or **INFO** (recorded only: factory firmware
+is always older than the locked version and is updated on site). The report (`gpu/reports/l10-<time>.md`) is the list you
+send the vendor. The hard drills hide problems behind a vendor PASS: a re-run that passed after an uncorrectable memory error,
+a GPU at x8 that the vendor's test calls fine, a pass mark lower than the PO's.
+
+```bash
+./lab.sh gpu l10 check               # review all packs; exit 1 if anything but INFO
+./lab.sh gpu l10 show h100-03        # one pack summarised; --json for the raw pack
+./lab.sh gpu l10 drill 3             # 3 hidden problems + the ticket; reveal / clear
+```
+
+## BMC standard settings (`bmc.py`)
+Simulated iDRACs for the 8 nodes, read and changed over Redfish (and IPMI). The standard is `gpu/bmc-standard.json`
+(BIOS: performance profile, C-states off, SR-IOV and MMIO above 4 GB on, AC power recovery, PXE; iDRAC: NTP, IPMI over LAN
+off, syslog, Redfish event subscription, vault-managed password) plus BIOS and iDRAC firmware from `locked-versions.json`.
+
+```bash
+./lab.sh gpu bmc factory             # what a new delivery looks like: factory settings everywhere
+./lab.sh gpu bmc audit               # 9 Redfish GETs per node -> gpu/reports/bmc-audit-<time>.md
+./lab.sh gpu bmc apply --dry-run     # the PATCH/POST requests a reviewer approves
+./lab.sh gpu bmc apply               # BIOS changes are staged + a config job; iDRAC settings apply at once
+./lab.sh gpu bmc reboot h100-01      # the job runs in POST (drain first!), then audit again
+./lab.sh gpu bmc get h100-01 /redfish/v1/Systems/System.Embedded.1/Bios          # any Redfish GET
+./lab.sh gpu bmc ipmi h100-01 chassis status    # in-band; add -I lanplus to see IPMI over LAN refused
+./lab.sh gpu bmc drill               # boot order, IPMI on, C-states, SR-IOV, NTP, no event subscription, AC recovery, ...
+```
+Read both `Bios` (current) and `Bios/Settings` (staged): a change that was staged and never rebooted is a drill of its own.
+
 ## GPU passthrough to VMs (`vfiosim.py`)
 `./lab.sh gpu vfio` puts a node into **VM mode**: the host binds its 8 GPUs and 4 NVSwitches to `vfio-pci` instead of the
 NVIDIA driver, and libvirt passes them to `tenant-vm-01`, whose own driver and Fabric Manager drive them. In VM mode the

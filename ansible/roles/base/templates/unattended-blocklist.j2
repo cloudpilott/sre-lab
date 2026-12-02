@@ -1,0 +1,6 @@
+// Managed by Ansible (roles/base). Locked versions change only through a reviewed PR (gpu/locked-versions.json).
+Unattended-Upgrade::Package-Blacklist {
+{% for p in base_upgrade_blocklist %}
+    "{{ p }}";
+{% endfor %}
+};

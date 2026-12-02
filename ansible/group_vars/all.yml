@@ -1,0 +1,3 @@
+---
+# Repository root, so roles can read the build standard (gpu/locked-versions.json) and call the simulators.
+lab_root: "{{ playbook_dir }}/.."

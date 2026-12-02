@@ -1,0 +1,25 @@
+---
+# The agents themselves are deployed by Kubernetes (node-exporter DaemonSet, Alloy for logs). Ansible checks the node
+# side: is the metrics endpoint answering on the host, and does the node keep its own logs.
+- name: Node exporter answers on the host
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9100/metrics
+    return_content: false
+    timeout: 5
+  check_mode: false
+
+- name: Journal is persistent (written by roles/base)
+  ansible.builtin.stat:
+    path: /var/log/journal
+  register: monitoring_journal_dir
+
+- name: Report journal state
+  ansible.builtin.debug:
+    msg: "persistent journal: {{ monitoring_journal_dir.stat.exists }}"
+
+- name: Time is synchronised (alerts and logs need one clock)
+  ansible.builtin.command: timedatectl show --property=NTPSynchronized --value
+  register: monitoring_ntp
+  changed_when: false
+  failed_when: monitoring_ntp.stdout != "yes"
+  check_mode: false

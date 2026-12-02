@@ -61,7 +61,10 @@ dashboards/            Grafana dashboards as ConfigMaps
 chaos/                 Chaos Mesh experiments
 load/                  k6 scripts
 runbooks/              alert runbooks
-gpu/                   simulated H100 fleet: gpusim.py, atp.py (acceptance tests), handover.py (customer report), contracts/
+gpu/                   simulated H100 fleet: gpusim.py, atp.py (acceptance tests), handover.py (customer report), contracts/,
+                       l10.py (manufacturer evidence review), bmc.py (Redfish/IPMI BMC standard)
+ansible/               config push: base OS, security, monitoring agents, GPU build standard (inventory from NetBox)
+ist/                   integrated system test: whole stack + HA + backup/recovery (ist.py)
 ceph/                  simulated Ceph storage cluster: cephsim.py, k8s manifests, fault fixtures
 maas/                  MAAS controller VM bootstrap + README
 netbox/                source of truth (sot.json) + sot.py: validate, render, plan/apply, cabling check; out/ = generated
@@ -96,12 +99,33 @@ Rollback is Git: `git revert` the release and push. Argo CD's `selfHeal` puts ba
 (`kubectl scale`, `kubectl edit`) within seconds, so the cluster can't drift from Git. Details: `gitops/README.md`.
 Drills: `EXERCISES.md`, Level 10.
 
+## Delivery: from vendor evidence to integrated system test
+The steps between "the servers are on a truck" and "the customer signs", in order:
+
+```
+L10 evidence review ──> BMC standard (Redfish) ──> MAAS deploy ──> Ansible config push ──> ATP per node ──> IST ──> handover
+ gpu/l10.py              gpu/bmc.py                  terraform/      ansible/                gpu/atp.py       ist/     gpu/handover.py
+```
+
+```bash
+./lab.sh gpu l10 check          # vendor L10 packs vs the PO requirements and NetBox: RMA / RETEST / DATA findings
+./lab.sh gpu bmc audit          # BIOS + iDRAC settings over Redfish; apply --dry-run, apply, reboot
+./lab.sh ansible setup          # once: SSH key + inventory for the lab VMs
+./lab.sh ansible check          # dry run with diff; then: ./lab.sh ansible apply   (every task timed)
+./lab.sh ist                    # 15 tests: integration, HA, backup/restore -> ist/reports/ist-<time>.md
+```
+Ansible runs for real on cp1/w1/w2 (base OS, SSH hardening, auditd, monitoring checks) and checks the simulated GPU
+fleet, whose inventory is rendered from NetBox, against the locked versions. The IST runs the GPU, fabric, storage and
+scheduler tests on the simulators, and monitoring, logging, workload HA, GitOps and the datastore backup on the real
+cluster. CI lints the playbooks and checks that a clean fleet passes the L10, BMC and IST standards.
+Details: `ansible/README.md`, `ist/README.md`, `gpu/README.md`. Drills: EXERCISES.md level 11.
+
 ## Next layers (once the basics feel easy)
 - **Argo CD for the platform**: the `web` app is GitOps already (`./lab.sh cicd`). Move everything in `values/` too,
   as an app-of-apps, and rebuild the lab from Git alone.
 - **Tempo + OpenTelemetry Collector**: traces. The OpenTelemetry Demo is realistic, but it needs ~4 GB.
   Run it with chaos-mesh uninstalled, or give w1/w2 `W_MEM=4G`.
-- **Velero + MinIO**: backup/restore drills.
+- **Velero + MinIO**: backup/restore of Kubernetes objects and volumes (the IST already backs up the k3s datastore).
 - **Kyverno**: enforce in the cluster what `ci/policy.py` checks in CI (limits, probes, no `:latest`).
 - **kubeadm rebuild**: redo the cluster with kubeadm + Cilium to practise cert rotation, etcd backup and upgrades.
 
