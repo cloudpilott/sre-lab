@@ -21,7 +21,7 @@ jobs:
       # ansible-core 2.15 (pinned in ci/requirements.txt, same as the laptop) supports Python 3.9-3.11
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with: { terraform_wrapper: false }
       - name: Lint, render, validate, policy, promotion gate, Ansible, delivery standards
         env:   # what the promotion gate compares against: the PR's base branch, or the previous commit on main
