@@ -117,6 +117,10 @@ off, syslog, Redfish event subscription, vault-managed password) plus BIOS and i
 ./lab.sh gpu bmc drill               # boot order, IPMI on, C-states, SR-IOV, NTP, no event subscription, AC recovery, ...
 ```
 Read both `Bios` (current) and `Bios/Settings` (staged): a change that was staged and never rebooted is a drill of its own.
+A config job can also **fail** in POST (`add job-fails <node>`): the settings stay old and a re-apply just queues behind
+the failed job. `clear-jobs <node>` empties the queue (DellJobService `JID_CLEARALL`). `set-password <node>` reads the new
+root password from stdin; `ansible/bmc-rollout.yml` drives all of these across the fleet in batches, with the password
+from Ansible Vault.
 
 ## GPU passthrough to VMs (`vfiosim.py`)
 `./lab.sh gpu vfio` puts a node into **VM mode**: the host binds its 8 GPUs and 4 NVSwitches to `vfio-pci` instead of the

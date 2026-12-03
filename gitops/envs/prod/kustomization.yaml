@@ -1,0 +1,23 @@
+# PROD. Argo CD Application "web" syncs this folder into namespace apps.
+# Nobody edits the tag here by hand: `./lab.sh cicd promote-prod` copies what passed in staging, and the PR is the
+# approval. CI checks the PR (.github/workflows/ci.yml); merging it is the deploy.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apps
+configurations:
+  - kustomizeconfig.yaml
+resources:
+  - ../../apps/web/base
+  - slo.yaml                  # the SLO and its burn-rate alerts are a prod promise; staging has none
+images:
+  - name: ghcr.io/stefanprodan/podinfo
+    newTag: 6.16.0
+# Config changes roll out like code: the hash suffix changes the pod template, so they get a canary too.
+configMapGenerator:
+  - name: web-config
+    envs:
+      - config.env
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: web
+      app.kubernetes.io/environment: prod

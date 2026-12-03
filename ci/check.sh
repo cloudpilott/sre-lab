@@ -28,14 +28,25 @@ schema() {   # $1 = rendered file
   fi
 }
 
-step "GitOps app: render (kustomize)"
-if kubectl kustomize gitops/apps/web > "$OUT/web.yaml"; then ok "gitops/apps/web renders ($(grep -c '^kind:' "$OUT/web.yaml") objects)"; else bad "kustomize build"; fi
+for env in staging prod; do
+  step "GitOps $env: render (kustomize), schema (kubeconform incl. Argo Rollouts / Prometheus Operator / Sloth CRDs), policy"
+  if kubectl kustomize gitops/envs/$env > "$OUT/web-$env.yaml"; then
+    ok "gitops/envs/$env renders ($(grep -c '^kind:' "$OUT/web-$env.yaml") objects)"
+    if schema "$OUT/web-$env.yaml"; then ok "schemas"; else bad "schema validation ($env)"; fi
+    if $PY ci/policy.py "$OUT/web-$env.yaml"; then ok "policy"; else bad "policy ($env)"; fi
+  else bad "kustomize build ($env)"; fi
+done
 
-step "GitOps app: schema (kubeconform, incl. Argo Rollouts / Prometheus Operator / Sloth CRDs)"
-if schema "$OUT/web.yaml"; then ok "schemas"; else bad "schema validation"; fi
-
-step "GitOps app: deployment policy"
-if $PY ci/policy.py "$OUT/web.yaml"; then ok "policy"; else bad "policy"; fi
+step "GitOps: promotion gate (prod only moves to the version staging already runs)"
+tag_of() { awk '/newTag:/{print $2}'; }
+base="${CI_BASE:-origin/main}"
+prod_now="$(tag_of < gitops/envs/prod/kustomization.yaml)"
+prod_base="$( (git show "$base:gitops/envs/prod/kustomization.yaml" 2>/dev/null || true) | tag_of)"
+stg_base="$( (git show "$base:gitops/envs/staging/kustomization.yaml" 2>/dev/null || true) | tag_of)"
+if [[ -z $prod_base ]]; then ok "no prod overlay on $base yet: nothing to compare"
+elif [[ $prod_now == "$prod_base" ]]; then ok "prod unchanged ($prod_now)"
+elif [[ $prod_now == "$stg_base" ]]; then ok "prod $prod_base -> $prod_now, which staging runs on $base"
+else bad "prod $prod_base -> $prod_now, but staging on $base runs ${stg_base:-?}: release to staging first, promote after"; fi
 
 step "Helm: podinfo demo chart with values/podinfo.yaml"
 if command -v helm >/dev/null; then

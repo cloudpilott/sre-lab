@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deployment policy for rendered Kubernetes manifests (the checks a reviewer would otherwise do by eye).
 
-Usage: kubectl kustomize gitops/apps/web | python3 ci/policy.py -
+Usage: kubectl kustomize gitops/envs/prod | python3 ci/policy.py -
 Exit 1 with one line per violation. Production equivalents: Kyverno / OPA Gatekeeper in the cluster, conftest in CI.
 """
 import sys

@@ -1,0 +1,9 @@
+# Pinned versions only stay safe if someone bumps them: Dependabot opens the PRs, CI (and the image scan) checks them.
+version: 2
+updates:
+  - package-ecosystem: github-actions     # the actions are pinned to commit SHAs; Dependabot updates SHA and comment
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /gpu
+    schedule: { interval: weekly }

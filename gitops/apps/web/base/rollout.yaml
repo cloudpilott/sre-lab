@@ -22,6 +22,9 @@ spec:
         args:
           - name: service
             value: web-canary
+          - name: namespace
+            valueFrom:
+              fieldRef: { fieldPath: metadata.namespace }
       steps:
         - setWeight: 20
         - pause: { duration: 90s }    # 1 of 5 pods takes real traffic while the analysis watches its error rate
@@ -40,6 +43,8 @@ spec:
           command: ["./podinfo", "--port=9898", "--level=info"]
           envFrom:
             - configMapRef: { name: web-config }
+          volumeMounts:   # a file, not an env var: podinfo's /env endpoint would print env vars on the ingress
+            - { name: web-secrets, mountPath: /var/run/secrets/web, readOnly: true }
           ports:
             - { name: http, containerPort: 9898 }
           readinessProbe:
@@ -54,3 +59,8 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: web-secrets
+          secret:
+            secretName: web-secrets   # decrypted in-cluster from gitops/envs/<env>/web-secrets.sealed.yaml (./lab.sh cicd seal)
+            optional: true            # pods still start before the first secret is sealed
