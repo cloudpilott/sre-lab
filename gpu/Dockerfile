@@ -2,7 +2,7 @@
 # Built, scanned (Trivy), signed (cosign) and given an SBOM by .github/workflows/image.yml.
 # The lab cluster still runs it from a ConfigMap (gpu/k8s/exporter.yaml) so it works without registry access;
 # this image is how it would ship for real.
-FROM python:3.12-alpine
+FROM python:3.15-alpine
 # Dependabot (.github/dependabot.yml) bumps this base image; the scan in CI decides if a bump is urgent.
 RUN apk upgrade --no-cache
 WORKDIR /app
