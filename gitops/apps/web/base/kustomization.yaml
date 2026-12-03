@@ -1,0 +1,15 @@
+# The "web" service, shared by every environment. Nothing here says which environment, image tag or config:
+# that lives in gitops/envs/<env>/ so a release, and a promotion, is a small diff in one folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rollout.yaml
+  - services.yaml
+  - analysis.yaml
+  - servicemonitor.yaml
+  - traffic.yaml
+  - ingress.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: web

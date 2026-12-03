@@ -77,26 +77,35 @@ EXERCISES.md           guided SRE drills
 ```
 
 ## CI/CD: GitHub Actions → Argo CD → canary (`./lab.sh cicd`)
-How a change reaches pods in production, end to end. The `web` app (podinfo) lives in `gitops/apps/web`. A release is
-a one-line diff (the image tag) in a pull request:
+How a change reaches pods in production, end to end. The `web` app (podinfo) has a shared base
+(`gitops/apps/web/base`) and one overlay per environment (`gitops/envs/staging`, `gitops/envs/prod`). A release is a
+one-line diff (the image tag) in a pull request to staging; a promotion is the same diff to prod, in its own PR:
 
 ```
-PR ──> GitHub Actions: render (kustomize) · kubeconform · policy (limits, probes, non-root, pinned tag) · release preview
-merge ──> Argo CD (polls Git every 30 s) syncs namespace apps ──> Argo Rollouts canary:
+release PR ──> GitHub Actions: render both envs (kustomize) · kubeconform · policy · promotion gate · preview per env
+merge ──> Argo CD app web-staging syncs apps-staging ──> canary + analysis (2 pods)
+promote-prod PR ──> CI gate: prod may only move to what staging runs on main ──> review ──> merge
+      ──> Argo CD app web syncs apps ──> Argo Rollouts canary:
           20% (1 of 5 pods) ── analysis: canary 5xx ratio from Prometheus ≤ 5% ──> 60% ──> 100%
           analysis fails twice ──> abort: canary scaled away, stable never stopped serving
 ```
 
 ```bash
-./lab.sh cicd up                       # Argo CD + Argo Rollouts (~0.5 GB), registers the app (this repo, main)
-./lab.sh cicd release 6.17.0           # edit Git like a developer; then commit, push / open a PR
-./lab.sh cicd watch                    # Git revision, sync, canary step, pods, analysis values
+./lab.sh cicd up                       # Argo CD + Argo Rollouts + Sealed Secrets (~0.6 GB), registers both apps
+./lab.sh cicd release 6.17.0           # staging: edit Git like a developer; then commit, push / open a PR
+./lab.sh cicd watch                    # per environment: sync, canary step, pods, analysis values
+./lab.sh cicd promote-prod             # staging -> prod as a PR (CI promotion gate + review = the approval)
+./lab.sh cicd seal staging K=V         # a secret in Git, encrypted for one namespace (kubeseal)
 ./lab.sh cicd release 6.17.0 --buggy   # a release that returns 5xx: watch the analysis abort it
 ./lab.sh cicd ci                       # the CI checks locally (same script as GitHub Actions)
 ```
 
 Rollback is Git: `git revert` the release and push. Argo CD's `selfHeal` puts back any hand edit
-(`kubectl scale`, `kubectl edit`) within seconds, so the cluster can't drift from Git. Details: `gitops/README.md`.
+(`kubectl scale`, `kubectl edit`) within seconds, so the cluster can't drift from Git.
+
+The lab's own image (the gpusim exporter, `gpu/Dockerfile`) goes through `.github/workflows/image.yml`: build, smoke
+test, Trivy scan (fixable CRITICAL fails it), SBOM, then on main push to GHCR and cosign keyless signing with the SBOM
+as a signed attestation. Actions pinned to SHAs, Dependabot bumps them. Details: `gitops/README.md`.
 Drills: `EXERCISES.md`, Level 10.
 
 ## Delivery: from vendor evidence to integrated system test

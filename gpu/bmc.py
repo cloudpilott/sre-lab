@@ -11,7 +11,9 @@ Bios/Settings and creates a configuration job that runs during the next POST.
                                   sel list | chassis status | lan print | mc info
   audit [node...] [--no-files]    compare every node with the standard -> gpu/reports/bmc-audit-<stamp>.md/.json
   apply [node...] [--dry-run]     PATCH/POST what differs (BIOS changes become pending jobs until a reboot)
-  reboot <node...>                GracefulRestart: run pending jobs (drain the node first!)
+  reboot <node...> [--drained]    GracefulRestart: run pending jobs (drain the node first!)
+  clear-jobs <node...>            delete the job queue and reset the iDRAC (after a failed job)
+  set-password <node>             rotate the root password; reads it from stdin (Ansible passes it from Vault)
   factory [node...]               reset to factory settings (a new delivery: audit fails everywhere)
   faults | add <type> [node] | drill [level] | reveal | clear      drills, same workflow as the other simulators
 State: gpu/bmc-state.json. Standard library only; Python 3.9.
@@ -100,6 +102,13 @@ FAULTS = {
         answer="{node}: Bios Attributes still say SriovGlobalEnable Disabled, but Bios/Settings holds Enabled and the job "
                "queue has a scheduled config job: the change was staged and the node was never rebooted. Redfish shows "
                "both: always read Bios (current) and Bios/Settings (pending). Fix: drain, reboot, audit."),
+    "job-fails": dict(level=3, title="BIOS configuration job fails during POST",
+        ticket="The BMC rollout stopped at {node}: apply and reboot ran, but the audit still fails there.",
+        answer="{node}: Managers/iDRAC.Embedded.1/Jobs shows the BIOSConfiguration job as Failed, so the staged settings were "
+               "never written and Bios still holds the old values. Re-running apply only queues another job behind the failed "
+               "one. Fix: clear the job queue and reset the iDRAC (./lab.sh gpu bmc clear-jobs {node}), then apply, reboot, audit. "
+               "If it fails again, open a vendor case with the Lifecycle log. The rollout stopping here is the point: "
+               "max_fail_percentage 0 kept the other nodes untouched."),
 }
 
 
@@ -206,7 +215,8 @@ def redfish(s, node, path):
                                                  "NIC.1.MACAddress": I[(node, "idrac")]["mac"]}}
     if path == MGR + "/Jobs":
         return {"@odata.id": path, "Members@odata.count": len(b["jobs"]),
-                "Members": [{"Id": j["id"], "JobType": j["type"], "JobState": "Scheduled", "Message": "Task successfully scheduled.",
+                "Members": [{"Id": j["id"], "JobType": j["type"], "JobState": j.get("state", "Scheduled"),
+                             "Message": j.get("message", "Task successfully scheduled."),
                              "TargetSettingsURI": j.get("target")} for j in b["jobs"]]}
     if path == "/redfish/v1/EventService/Subscriptions":
         mem = [{"@odata.id": "/redfish/v1/EventService/Subscriptions/c7a1", "Destination": b["subscription"],
@@ -268,7 +278,7 @@ def checks(s, node, S):
     out.append(("Root password source", S["accounts"]["password_source"], b["password_source"], "password"))
     out.append(("BIOS firmware", S["fw"]["bios"], b["fw"]["bios"], "fw-bios"))
     out.append(("iDRAC firmware", S["fw"]["idrac"], b["fw"]["idrac"], "fw-idrac"))
-    out.append(("Pending config jobs", 0, len(b["jobs"]), "reboot"))
+    out.append(("Config jobs queued or failed", 0, len(b["jobs"]), "reboot"))
     return out
 
 
@@ -324,7 +334,7 @@ def audit(argv):
 def job(s, b, kind, target=None):
     jid = "JID_%d%06d" % (int(NOW) % 1000, s["next_job"])
     s["next_job"] += 1
-    if not any(j["type"] == kind for j in b["jobs"]):
+    if not any(j["type"] == kind and j.get("state", "Scheduled") == "Scheduled" for j in b["jobs"]):
         b["jobs"].append(dict(id=jid, type=kind, target=target))
     return jid
 
@@ -419,11 +429,18 @@ def reboot(argv):
     gst = gs.load_state()
     for n in nodes:
         b = s["nodes"][n]
-        if gs.pod_of(gst, n):
+        if gs.pod_of(gst, n) and "--drained" not in argv:
             print("WARNING %s: llm-train pod %s is running on it. In real life: drain it first. (Rebooting anyway in the lab.)"
                   % (n, gs.pod_of(gst, n)))
         print("POST https://%s-idrac%s/Actions/ComputerSystem.Reset {\"ResetType\": \"GracefulRestart\"}" % (n, SYS))
         flash = any(j["type"] == "FirmwareUpdate" for j in b["jobs"])
+        if b.get("job_fail"):
+            for j in b["jobs"]:
+                j.update(state="Failed", message="Unable to apply the BIOS settings (simulated Lifecycle Controller error)")
+                print("  %s %s: Failed" % (j["id"], j["type"]))
+            b["power"] = "On"
+            print("  %s back up with the OLD settings: the job failed in POST. Check %s/Jobs." % (n, MGR))
+            continue
         for j in b["jobs"]:
             print("  %s %s: Completed (runs in POST)" % (j["id"], j["type"]))
         b["bios"].update(b["pending"])
@@ -473,6 +490,9 @@ def add_fault(s, t, node=None):
         b["bios"]["MmioAbove4Gb"] = "Disabled"
     elif t == "bios-fw":
         b["fw"]["bios"] = FACTORY["fw"]["bios"]
+    elif t == "job-fails":
+        b["bios"]["ProcCStates"] = "Enabled"
+        b["job_fail"] = True
     elif t == "pending-job":
         b["bios"]["SriovGlobalEnable"] = "Disabled"
         b["pending"]["SriovGlobalEnable"] = "Enabled"
@@ -504,6 +524,26 @@ def main(argv):
         if not a or a[0] not in gs.NODES:
             sys.exit("usage: bmc.py ipmi <node> [-I lanplus] sel list|chassis status|lan print|mc info")
         sys.stdout.write(ipmi(s, a[0], " ".join(a[1:]).split()))
+        return 0
+    if cmd == "set-password":
+        if not a or a[0] not in gs.NODES:
+            sys.exit("usage: echo <password> | bmc.py set-password <node>   (reads stdin, never prints it)")
+        pw = sys.stdin.readline().rstrip("\n")
+        if len(pw) < 16:
+            sys.exit("refused: the password must come from the vault and be at least 16 characters")
+        b = s["nodes"][a[0]]
+        b["password_source"] = "vault"
+        b["password_rotated"] = int(NOW)
+        save_state(s)
+        print("PATCH https://%s-idrac/redfish/v1/AccountService/Accounts/2 {\"Password\": \"<redacted>\"}  -> 200 OK" % a[0])
+        return 0
+    if cmd == "clear-jobs":
+        for n in [x for x in a if x in gs.NODES]:
+            b = s["nodes"][n]
+            print("POST https://%s-idrac%s/Oem/Dell/DellJobService/Actions/DellJobService.DeleteJobQueue {\"JobID\": \"JID_CLEARALL\"}" % (n, MGR))
+            b.update(jobs=[], pending={}, pending_boot=None, pending_fw=None, job_fail=False)
+            print("  %s: job queue cleared, iDRAC reset. Staged settings dropped: run apply again." % n)
+        save_state(s)
         return 0
     if cmd == "factory":
         for n in [x for x in a if x in gs.NODES] or gs.NODES:
@@ -546,4 +586,9 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    # One state file stands in for 8 separate BMCs. Ansible runs a batch of nodes in parallel, so serialise
+    # the read-modify-write of that file (a real fleet has no such lock: each BMC is its own box).
+    import fcntl
+    with open(STATE + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        sys.exit(main(sys.argv[1:]))

@@ -1,5 +1,6 @@
-# CI for the lab: every PR and every push to main. A release is a PR that changes gitops/apps/web; once it
-# merges, Argo CD (in the cluster) syncs it and Argo Rollouts canaries it. CI never touches the cluster.
+# CI for the lab: every PR and every push to main. A release is a PR that changes gitops/envs/staging; a promotion
+# is a PR that changes gitops/envs/prod. Once merged, Argo CD (in the cluster) syncs it and Argo Rollouts canaries it.
+# CI never touches the cluster.
 name: ci
 on:
   pull_request:
@@ -22,19 +23,23 @@ jobs:
         with: { python-version: "3.11" }
       - uses: hashicorp/setup-terraform@v3
         with: { terraform_wrapper: false }
-      - name: Lint, render, validate, policy, Ansible, delivery standards
+      - name: Lint, render, validate, policy, promotion gate, Ansible, delivery standards
+        env:   # what the promotion gate compares against: the PR's base branch, or the previous commit on main
+          CI_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: ci/check.sh
       - name: Release preview (what Argo CD will change)
         if: github.event_name == 'pull_request'
         run: |
           git worktree add -q "$RUNNER_TEMP/base" "origin/${{ github.base_ref }}"
-          { echo '### Release preview: `gitops/apps/web`'; echo
-            echo 'Rendered manifests, base branch vs this PR. Argo CD applies exactly this diff after merge.'; echo
-            echo '```diff'
-            if [ -d "$RUNNER_TEMP/base/gitops/apps/web" ]; then
-              diff -u <(kubectl kustomize "$RUNNER_TEMP/base/gitops/apps/web") <(kubectl kustomize gitops/apps/web) || true
-            else
-              echo "+ new app: gitops/apps/web"
-            fi
-            echo '```'
+          { echo '### Release preview'; echo
+            echo 'Rendered manifests, base branch vs this PR. Argo CD applies exactly this diff after merge.'
+            for env in staging prod; do
+              echo; echo "#### \`gitops/envs/$env\`"; echo; echo '```diff'
+              if [ -d "$RUNNER_TEMP/base/gitops/envs/$env" ]; then
+                diff -u <(kubectl kustomize "$RUNNER_TEMP/base/gitops/envs/$env") <(kubectl kustomize gitops/envs/$env) || echo
+              else
+                echo "+ new environment: gitops/envs/$env"
+              fi
+              echo '```'
+            done
           } >> "$GITHUB_STEP_SUMMARY"

@@ -7,6 +7,7 @@ metadata:
 spec:
   args:
     - name: service
+    - name: namespace           # passed by the Rollout from its own metadata: one template for every environment
   metrics:
     - name: error-rate
       initialDelay: 30s
@@ -18,6 +19,6 @@ spec:
         prometheus:
           address: http://mon-kube-prometheus-stack-prometheus.monitoring.svc:9090
           query: |
-            (sum(rate(http_request_duration_seconds_count{namespace="apps",service="{{args.service}}",path!~"healthz|readyz",status=~"5.."}[1m])) or vector(0))
+            (sum(rate(http_request_duration_seconds_count{namespace="{{args.namespace}}",service="{{args.service}}",path!~"healthz|readyz",status=~"5.."}[1m])) or vector(0))
             /
-            (sum(rate(http_request_duration_seconds_count{namespace="apps",service="{{args.service}}",path!~"healthz|readyz"}[1m])) > 0)
+            (sum(rate(http_request_duration_seconds_count{namespace="{{args.namespace}}",service="{{args.service}}",path!~"healthz|readyz"}[1m])) > 0)

@@ -70,7 +70,8 @@ k diff -f nginx.yaml; k apply -f nginx.yaml; k delete -f nginx.yaml
 k get applications -n argocd                       # SYNC STATUS / HEALTH per app
 k describe application web -n argocd | tail -20    # last sync, operation result, conditions
 k annotate application web -n argocd argocd.argoproj.io/refresh=hard --overwrite   # read Git now
-k get rollout web -n apps                          # DESIRED / CURRENT / UP-TO-DATE / AVAILABLE
+k get applications -n argocd -L environment        # web-staging and web
+k get rollout web -n apps                          # DESIRED / CURRENT / UP-TO-DATE / AVAILABLE (staging: -n apps-staging)
 k get rs -n apps -L rollouts-pod-template-hash     # one ReplicaSet per release: stable vs canary
 k get analysisrun -n apps                          # one per release; Failed = the gate stopped it
 k get analysisrun -n apps <name> -o jsonpath='{.status.metricResults[0].measurements[*].value}'
@@ -79,7 +80,10 @@ k get endpoints -n apps web-stable web-canary      # which pods each Service poi
 | Situation | Do this (the GitOps way) |
 |---|---|
 | Bad version aborted, app Degraded | `git revert <release commit>` and push. Don't `kubectl edit` the Rollout: selfHeal undoes it |
-| Canary looks good, want it out now | `./lab.sh cicd promote` (skips the remaining steps; analysis has already passed) |
+| Canary looks good, want it out now | `./lab.sh cicd promote [staging\|prod]` (skips the remaining steps; analysis has already passed) |
+| Staging is good, ship to prod | `./lab.sh cicd promote-prod` → PR. CI's promotion gate refuses a prod tag staging doesn't run |
+| A secret for the app | `./lab.sh cicd seal <env> K=V` → commit the SealedSecret. Never a plain Secret in Git |
+| Verify an image signature | `cosign verify <image>@<digest> --certificate-identity-regexp '...image.yml@.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com` |
 | App `OutOfSync` but nothing deploys | `k describe application web -n argocd`: a bad manifest, a missing CRD, or automated sync turned off |
 | `Synced` but old pods still running | It's the Rollout, not Argo CD: `k get rollout web -n apps -o yaml` → `status.message` |
 
@@ -242,6 +246,8 @@ Drill flow: same as section 10 with `./lab.sh ceph drill 1` → `ceph -s` → `c
 | `./lab.sh gpu bmc apply --dry-run` → `apply` → `reboot <node>` | Fix: review the requests, stage, run the jobs in POST |
 | `./lab.sh ansible check` → `apply` → `report` | Dry run with diff, apply, the timing of every task |
 | `./lab.sh ansible gpu` | GPU fleet (NetBox inventory) vs the locked versions |
+| `./lab.sh ansible rollout [--tags precheck]` | BMC standard rolled 1 → 3 → rest; stops on the first failed verify |
+| `./lab.sh ansible vault view` | The encrypted group_vars (BMC password); `vault-init` once, `rekey` when people leave |
 | `./lab.sh ist` / `--quick` / `--only IST-09` | The whole system together, HA, backup/restore |
 
 Order on a real delivery: L10 review → BMC standard → MAAS deploy → Ansible → ATP → IST → handover.

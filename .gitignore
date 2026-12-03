@@ -38,6 +38,6 @@ ansible/reports/
 
 # L10 evidence packs, BMC and IST runtime state (recreated by their clear commands)
 gpu/l10/
-gpu/bmc-state.json
+gpu/bmc-state.json*
 ist/reports/
 ist/state.json

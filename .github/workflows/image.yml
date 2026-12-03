@@ -1,0 +1,106 @@
+# Container supply chain for the gpusim exporter (gpu/Dockerfile):
+#   build -> scan (Trivy: any fixable CRITICAL fails the job) -> SBOM (SPDX) -> on main only: push to GHCR,
+#   sign keyless with cosign (GitHub OIDC identity, no key to leak) and attach the SBOM as a signed attestation.
+# Actions are pinned to commit SHAs (a tag can be moved by whoever controls the action's repo).
+name: image
+on:
+  pull_request:
+    paths: [gpu/gpusim.py, gpu/Dockerfile, gpu/.dockerignore, .github/workflows/image.yml]
+  push:
+    branches: [main]
+    paths: [gpu/gpusim.py, gpu/Dockerfile, gpu/.dockerignore, .github/workflows/image.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/gpusim-exporter
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write      # push to GHCR with the workflow's own token (no PAT)
+      id-token: write      # OIDC token: cosign keyless signing
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955  # v4.3.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build (into the runner, not pushed yet)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: gpu
+          load: true
+          tags: gpusim-exporter:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test (the exporter answers and serves GPU metrics)
+        run: |
+          docker run -d --name ex -p 9400:9400 gpusim-exporter:ci
+          for i in $(seq 1 20); do curl -sf localhost:9400/healthz && break; sleep 1; done
+          curl -sf localhost:9400/metrics -o metrics.txt
+          grep -m1 '^DCGM_FI_DEV_GPU_TEMP' metrics.txt     # no match: the step fails
+          docker rm -f ex
+
+      - name: Scan (Trivy) - fail on any CRITICAL that has a fix
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: gpusim-exporter:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: SBOM (SPDX JSON, kept as a build artifact)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          image: gpusim-exporter:ci
+          format: spdx-json
+          output-file: sbom.spdx.json
+          artifact-name: gpusim-exporter.sbom.spdx.json
+
+      # ---- main only: publish what was scanned ----
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        id: push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: gpu
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha      # same layers as the scanned build: nothing is rebuilt
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+        if: github.event_name != 'pull_request'
+      - name: Sign and attest the SBOM (keyless, by digest)
+        if: github.event_name != 'pull_request'
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.push.outputs.digest }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$REF"
+          {
+            echo "### Published"
+            echo "\`$REF\`"
+            echo
+            echo "Verify:"
+            echo '```'
+            echo "cosign verify $REF \\"
+            echo "  --certificate-identity-regexp 'https://github.com/${{ github.repository }}/.github/workflows/image.yml@.*' \\"
+            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

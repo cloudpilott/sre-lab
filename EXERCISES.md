@@ -163,7 +163,7 @@ References: `gpu/README.md` (L10, BMC), `ansible/README.md`, `ist/README.md`.
     a project manager, in two sentences, why a re-run that passed doesn't clear the first failure.
 69. **New delivery.** `./lab.sh gpu bmc factory`, then `audit`. Which deviations affect performance, which security,
     which provisioning (MAAS)? `apply --dry-run`, read every request, then `apply`. Why does the audit still fail? Finish it.
-70. **BMC drills.** `./lab.sh gpu bmc drill` until you've seen all twelve. Solve each with Redfish GETs and `ipmi` first,
+70. **BMC drills.** `./lab.sh gpu bmc drill` until you've seen all thirteen. Solve each with Redfish GETs and `ipmi` first,
     and write the first path that gave it away. Which ones need a reboot to fix, and what must happen before that reboot?
 71. **Dry run first.** `./lab.sh ansible setup`, then `./lab.sh ansible check`. Read the diff for cp1: which change has
     the biggest blast radius if it's wrong, and what in the playbook protects against it? Then `apply` and run it again:
@@ -176,6 +176,27 @@ References: `gpu/README.md` (L10, BMC), `ansible/README.md`, `ist/README.md`.
     back to its fault. Which fault did the IST *not* catch, and which earlier stage (L10, BMC, ATP) should have?
 75. **Restore for real.** Write the runbook to restore the k3s datastore from `/var/backups/k3s/` on cp1 (stop, copy,
     remove WAL/SHM, start, verify). Take a `./lab.sh snapshot` first, then do it. What is the RPO with one backup per IST run?
+
+## Level 12 — Ansible at fleet scale, environments, supply chain
+References: `ansible/README.md`, `gitops/README.md`.
+76. **Vault.** `./lab.sh ansible vault-init`, then `git diff ansible/group_vars/gpu/`. What's in Git, what isn't, and
+    who can read the BMC password? Run `./lab.sh ansible rollout --limit h100-01 -vvv`: find the password task's output.
+    Then `rekey`: when would you do that on a real project?
+77. **Canary rollout.** `./lab.sh gpu bmc factory`, `./lab.sh gpu bmc add job-fails h100-04`, `./lab.sh ansible rollout`.
+    Which nodes changed, which didn't, and which line of the playbook made the difference? Diagnose h100-04 from Redfish
+    (`./lab.sh gpu bmc get h100-04 ...`), fix it, rerun. How long would this rollout take on 64 nodes with
+    `serial: [1, 3, "100%"]`, and what would you use instead?
+78. **Tags.** Use `--list-tasks`, then run only the audit, then only the password rotation on h100-02. Why is the audit
+    tagged `always`, and what would go wrong if it weren't?
+79. **Two environments.** `./lab.sh cicd release 6.17.0`, PR, merge; watch staging only. Then hand-edit
+    `gitops/envs/prod/kustomization.yaml` to `6.18.0` and run `./lab.sh cicd ci`. What does the gate say? Now do it
+    properly with `./lab.sh cicd promote-prod`. What in the PR tells a reviewer this exact version already ran?
+80. **A secret in Git.** `./lab.sh cicd seal staging API_TOKEN=...`, commit, and check `/var/run/secrets/web/` in a
+    staging pod. Copy the sealed file into `envs/prod/`: what happens and why? Then `seal-backup`, and write the 3-line
+    procedure for a rebuilt cluster.
+81. **Supply chain.** Read `.github/workflows/image.yml`. Change the Dockerfile base to an old image (say
+    `python:3.9-alpine3.15`) on a branch and open a PR: what does Trivy report, and does the job fail? After a merge to
+    main, run the `cosign verify` from the job summary. What would stop an unsigned image from running in a cluster?
 
 ## Postmortem template
 ```

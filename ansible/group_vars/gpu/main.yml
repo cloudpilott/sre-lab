@@ -4,3 +4,7 @@ ansible_connection: local
 ansible_python_interpreter: "{{ ansible_playbook_python }}"
 gpusim: "python3 {{ lab_root }}/gpu/gpusim.py"
 ntp_servers: [ntp1.dc1.lab, ntp2.dc1.lab]
+
+# Secrets come from Vault (vault.yml, encrypted in Git). Convention: vault_* only in vault.yml, used through a plain name,
+# so `grep bmc_root_password` finds every use without decrypting anything.
+bmc_root_password: "{{ vault_bmc_root_password }}"

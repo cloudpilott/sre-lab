@@ -1,0 +1,35 @@
+# Argo CD Application (STAGING): "keep namespace apps-staging equal to gitops/envs/staging on <branch>". lab.sh fills in the repo, the
+# branch and the cluster's domain (./lab.sh cicd up). automated + selfHeal: a hand edit in the cluster is reverted.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web-staging
+  namespace: argocd
+  labels: { environment: staging }
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io     # deleting the Application deletes what it deployed
+spec:
+  project: default
+  source:
+    repoURL: __REPO__
+    targetRevision: __REV__
+    path: gitops/envs/staging
+    kustomize:
+      patches:
+        - target: { kind: Ingress, name: web }
+          patch: |
+            - op: replace
+              path: /spec/rules/0/host
+              value: web-staging.__DOMAIN__
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: apps-staging
+  syncPolicy:
+    automated:
+      prune: true          # a file removed from Git is removed from the cluster
+      selfHeal: true       # drift (kubectl edit / scale) is put back within seconds
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 3
+      backoff: { duration: 10s, factor: 2, maxDuration: 1m }

@@ -40,7 +40,7 @@ wait_vm() {
 prereqs() {
   log "Installing tools with Homebrew"
   brew install --cask multipass
-  brew install kubectl helm k9s k6
+  brew install kubectl helm k9s k6 kubeseal
 }
 
 vms() {
@@ -732,33 +732,43 @@ GITOPS_REPO="${GITOPS_REPO:-$(git remote get-url origin 2>/dev/null | sed -E 's#
 GITOPS_REV="${GITOPS_REV:-main}"
 ARGOCD_CHART="${ARGOCD_CHART:-10.20.0}"
 ROLLOUTS_CHART="${ROLLOUTS_CHART:-2.43.12}"
-WEB=gitops/apps/web
-ro() { kubectl -n apps get rollout web -o jsonpath="$1" 2>/dev/null; }
+SEALED_SECRETS="${SEALED_SECRETS:-v0.41.2}"   # controller manifest from the GitHub release (the Helm repo URL is gone)
+STG=gitops/envs/staging; PROD=gitops/envs/prod      # one folder per environment, same base (gitops/apps/web/base)
+RNS=apps                                            # namespace of the Rollout that ro() and the canary controls act on
+ro() { kubectl -n "$RNS" get rollout web -o jsonpath="$1" 2>/dev/null; }
+env_ns() { case "${1:-prod}" in staging) echo apps-staging ;; prod) echo apps ;; *) die "environment: staging or prod" ;; esac; }
 
 cicd_status() {
-  local d; d="$(domain)"
   kubectl -n argocd get application web >/dev/null 2>&1 || { echo "Argo CD app 'web' not found: ./lab.sh cicd up"; return 0; }
-  printf 'Git      %s @ %s   (in Git: podinfo %s)\n' "$GITOPS_REPO" "$GITOPS_REV" "$(awk '/newTag:/{print $2}' $WEB/kustomization.yaml)"
-  printf 'Argo CD  sync=%s health=%s revision=%s\n' \
-    "$(kubectl -n argocd get application web -o jsonpath='{.status.sync.status}')" \
-    "$(kubectl -n argocd get application web -o jsonpath='{.status.health.status}')" \
-    "$(kubectl -n argocd get application web -o jsonpath='{.status.sync.revision}' | cut -c1-7)"
-  local steps; steps="$(kubectl -n apps get rollout web -o json 2>/dev/null | jq '.spec.strategy.canary.steps | length')"
-  if [[ "$(ro '{.status.currentStepIndex}')" == "$steps" && "$(ro '{.status.phase}')" == Healthy ]]; then
-    printf 'Rollout  phase=Healthy, fully promoted (100%% on %s)\n' "$(ro '{.status.stableRS}')"
-  else
-    printf 'Rollout  phase=%s step=%s/%s canary pods=%s/%s %s\n' "$(ro '{.status.phase}')" "$(ro '{.status.currentStepIndex}')" \
-      "$steps" "$(ro '{.status.updatedReplicas}')" "$(ro '{.spec.replicas}')" "$(ro '{.status.message}')"
-  fi
-  echo "Pods"
-  kubectl -n apps get pods -l app=web -o custom-columns='  NAME:.metadata.name,HASH:.metadata.labels.rollouts-pod-template-hash,IMAGE:.spec.containers[0].image,READY:.status.containerStatuses[0].ready' --no-headers \
-    | while read -r n h i r; do
-        role=stable; [[ $h == "$(ro '{.status.stableRS}')" ]] || role=canary
-        printf '  %-28s %-7s %-40s ready=%s\n' "$n" "$role" "$i" "$r"
-      done
-  echo "Analysis (canary 5xx ratio, limit 0.05)"
-  kubectl -n apps get analysisrun --sort-by=.metadata.creationTimestamp -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\t"}{range .status.metricResults[*]}{range .measurements[*]}{.value} {end}{end}{"\n"}{end}' 2>/dev/null \
-    | tail -3 | tr -d '[]' | awk -F'\t' '{n=split($3,v," "); m=""; for(i=1;i<=n;i++) m=m sprintf("%.3f ",v[i]); printf "  %-34s %-12s %s\n", $1, $2, m}'
+  printf 'Git      %s @ %s   (in Git: staging podinfo %s, prod podinfo %s)\n' "$GITOPS_REPO" "$GITOPS_REV" \
+    "$(awk '/newTag:/{print $2}' $STG/kustomization.yaml)" "$(awk '/newTag:/{print $2}' $PROD/kustomization.yaml)"
+  local env app steps
+  for env in staging prod; do
+    RNS="$(env_ns $env)"; app=web; [[ $env == staging ]] && app=web-staging
+    echo; echo "== $env  (Argo CD app $app, namespace $RNS)"
+    kubectl -n argocd get application $app >/dev/null 2>&1 || { echo "  not registered: ./lab.sh cicd up"; continue; }
+    printf 'Argo CD  sync=%s health=%s revision=%s\n' \
+      "$(kubectl -n argocd get application $app -o jsonpath='{.status.sync.status}')" \
+      "$(kubectl -n argocd get application $app -o jsonpath='{.status.health.status}')" \
+      "$(kubectl -n argocd get application $app -o jsonpath='{.status.sync.revision}' | cut -c1-7)"
+    steps="$(kubectl -n "$RNS" get rollout web -o json 2>/dev/null | jq '.spec.strategy.canary.steps | length')"
+    if [[ "$(ro '{.status.currentStepIndex}')" == "$steps" && "$(ro '{.status.phase}')" == Healthy ]]; then
+      printf 'Rollout  phase=Healthy, fully promoted (100%% on %s)\n' "$(ro '{.status.stableRS}')"
+    else
+      printf 'Rollout  phase=%s step=%s/%s canary pods=%s/%s %s\n' "$(ro '{.status.phase}')" "$(ro '{.status.currentStepIndex}')" \
+        "$steps" "$(ro '{.status.updatedReplicas}')" "$(ro '{.spec.replicas}')" "$(ro '{.status.message}')"
+    fi
+    echo "Pods"
+    kubectl -n "$RNS" get pods -l app=web -o custom-columns='  NAME:.metadata.name,HASH:.metadata.labels.rollouts-pod-template-hash,IMAGE:.spec.containers[0].image,READY:.status.containerStatuses[0].ready' --no-headers \
+      | while read -r n h i r; do
+          role=stable; [[ $h == "$(ro '{.status.stableRS}')" ]] || role=canary
+          printf '  %-28s %-7s %-40s ready=%s\n' "$n" "$role" "$i" "$r"
+        done
+    echo "Analysis (canary 5xx ratio, limit 0.05)"
+    kubectl -n "$RNS" get analysisrun --sort-by=.metadata.creationTimestamp -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\t"}{range .status.metricResults[*]}{range .measurements[*]}{.value} {end}{end}{"\n"}{end}' 2>/dev/null \
+      | tail -3 | tr -d '[]' | awk -F'\t' '{n=split($3,v," "); m=""; for(i=1;i<=n;i++) m=m sprintf("%.3f ",v[i]); printf "  %-34s %-12s %s\n", $1, $2, m}'
+  done
+  RNS=apps
 }
 
 cicd() {
@@ -773,37 +783,79 @@ cicd() {
       log "Argo CD $ARGOCD_CHART (GitOps)"
       render values/argo-cd.yaml | helm upgrade --install argocd argo/argo-cd --version "$ARGOCD_CHART" \
         -n argocd --create-namespace -f - --wait --timeout 15m
-      log "Application web <- $GITOPS_REPO ($GITOPS_REV) $WEB"
-      render gitops/argocd/web-app.yaml | sed "s#__REPO__#$GITOPS_REPO#; s#__REV__#$GITOPS_REV#" | kubectl apply -f -
+      log "Sealed Secrets $SEALED_SECRETS (decrypts SealedSecrets from Git; only this controller holds the private key)"
+      kubectl apply -f "https://github.com/bitnami-labs/sealed-secrets/releases/download/$SEALED_SECRETS/controller.yaml" >/dev/null
+      kubectl -n kube-system rollout status deploy/sealed-secrets-controller --timeout=5m
+      local a
+      for a in web-staging web; do
+        log "Application $a <- $GITOPS_REPO ($GITOPS_REV)"
+        render gitops/argocd/$a-app.yaml | sed "s#__REPO__#$GITOPS_REPO#; s#__REV__#$GITOPS_REV#" | kubectl apply -f -
+      done
       cicd ui ;;
     status) cicd_status ;;
     watch)  while true; do clear; date '+%T'; cicd_status; sleep 3; done ;;
-    sync)   kubectl -n argocd annotate application web argocd.argoproj.io/refresh=hard --overwrite >/dev/null
+    sync)   kubectl -n argocd annotate application web web-staging argocd.argoproj.io/refresh=hard --overwrite >/dev/null
             echo "Asked Argo CD to re-read Git now (normally it polls every 30 s)." ;;
-    release)   # edit Git like a developer would; you review, commit and push (or open a PR)
+    release)   # a new version goes to STAGING first: edit Git like a developer would; you review, commit and push (or PR)
       local tag="${1:-}" buggy=false; [[ -n $tag ]] || die "usage: ./lab.sh cicd release <podinfo tag, e.g. 6.16.0> [--buggy]"
       [[ ${2:-} == --buggy ]] && buggy=true
-      sed -i '' -E "s/(newTag: ).*/\1$tag/" $WEB/kustomization.yaml
-      sed -i '' -E "s/^PODINFO_RANDOM_ERROR=.*/PODINFO_RANDOM_ERROR=$buggy/; s/^PODINFO_UI_MESSAGE=.*/PODINFO_UI_MESSAGE=web $tag via GitOps/" $WEB/config.env
-      git --no-pager diff -- $WEB
+      sed -i '' -E "s/(newTag: ).*/\1$tag/" $STG/kustomization.yaml
+      sed -i '' -E "s/^PODINFO_RANDOM_ERROR=.*/PODINFO_RANDOM_ERROR=$buggy/; s/^PODINFO_UI_MESSAGE=.*/PODINFO_UI_MESSAGE=web $tag via GitOps (staging)/" $STG/config.env
+      git --no-pager diff -- $STG
       $buggy && echo "(--buggy: this release returns 5xx for a share of requests. The canary analysis should stop it.)"
       cat <<EOF
 
 Next, the GitOps way:
   ./lab.sh cicd ci                                   # the same checks GitHub Actions runs on the PR
   git checkout -b release-$tag && git commit -am "web: release $tag" && git push -u origin release-$tag
-  gh pr create --fill                                # CI runs; merge when green -> Argo CD syncs within 30 s
+  gh pr create --fill                                # CI runs; merge when green -> Argo CD syncs staging within 30 s
   (lab shortcut: commit on main and git push)
+Then: ./lab.sh cicd watch       and when staging is Healthy and fully promoted: ./lab.sh cicd promote-prod
+EOF
+      ;;
+    promote-prod)   # PROD gets exactly what staging runs: copy the tag and config, open a PR. The PR is the approval.
+      local tag cur; tag="$(awk '/newTag:/{print $2}' $STG/kustomization.yaml)"; cur="$(awk '/newTag:/{print $2}' $PROD/kustomization.yaml)"
+      if [[ "$(kubectl -n apps-staging get rollout web -o jsonpath='{.status.phase}' 2>/dev/null)" != Healthy ]]; then
+        echo "WARNING: staging is not Healthy (or not reachable). Promote only what ran clean in staging."
+      fi
+      sed -i '' -E "s/(newTag: ).*/\1$tag/" $PROD/kustomization.yaml
+      sed -e 's/ (staging)$//' $STG/config.env > $PROD/config.env
+      if git --no-pager diff --quiet -- $PROD; then echo "prod already runs what staging runs ($tag): nothing to promote."; return 0; fi
+      git --no-pager diff -- $PROD
+      cat <<EOF
+
+Promotion $cur -> $tag. Prod changes only through a PR:
+  git checkout -b promote-$tag && git commit -am "web: promote $tag to prod" && git push -u origin promote-$tag
+  gh pr create --fill        # CI's promotion gate checks staging on main runs $tag; a reviewer approves; merge = deploy
 Then: ./lab.sh cicd watch
 EOF
       ;;
     ci)      ci/check.sh ;;
-    promote) kubectl -n apps patch rollout web --subresource=status --type merge -p '{"status":{"promoteFull":true}}'
-             echo "Skipping the remaining canary steps." ;;
-    abort)   kubectl -n apps patch rollout web --subresource=status --type merge -p '{"status":{"abort":true}}'
+    seal)   # encrypt a secret for one environment; only the cluster can decrypt it, so the encrypted file goes in Git
+      local env="${1:-}" ns f; shift || true
+      [[ $env == staging || $env == prod ]] && (( $# )) || die "usage: ./lab.sh cicd seal <staging|prod> KEY=VALUE [KEY=VALUE...]   (values: use a file, see gitops/README.md)"
+      need kubeseal; ns="$(env_ns "$env")"; f="gitops/envs/$env/web-secrets.sealed.yaml"
+      local args=() kv; for kv in "$@"; do args+=(--from-literal="$kv"); done
+      kubectl create secret generic web-secrets -n "$ns" "${args[@]}" --dry-run=client -o yaml \
+        | kubeseal --controller-namespace kube-system --controller-name sealed-secrets-controller --format yaml > "$f"
+      grep -q 'web-secrets.sealed.yaml' "gitops/envs/$env/kustomization.yaml" \
+        || { awk '{print} $0=="  - ../../apps/web/base"{print "  - web-secrets.sealed.yaml"}' "gitops/envs/$env/kustomization.yaml" > "$f.k" \
+             && mv "$f.k" "gitops/envs/$env/kustomization.yaml"; }
+      echo "Wrote $f (keys: $(printf '%s ' "${@%%=*}")). Encrypted for namespace $ns only: safe to commit, useless anywhere else."
+      echo "Commit and push (or PR) it; Argo CD syncs it and the controller creates Secret $ns/web-secrets."
+      echo "Note: pods read the mounted file, which updates in place; nothing restarts on a secret change." ;;
+    seal-backup)   # without this key, a rebuilt cluster can't decrypt anything in Git
+      mkdir -p .lab-ssh && chmod 700 .lab-ssh
+      kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml > .lab-ssh/sealed-secrets-key.yaml
+      chmod 600 .lab-ssh/sealed-secrets-key.yaml
+      echo "Sealing key(s) saved to .lab-ssh/sealed-secrets-key.yaml (gitignored). On site: a password manager / HSM, never Git."
+      echo "Restore on a new cluster BEFORE the controller starts: kubectl apply -f .lab-ssh/sealed-secrets-key.yaml" ;;
+    promote) kubectl -n "$(env_ns "${1:-prod}")" patch rollout web --subresource=status --type merge -p '{"status":{"promoteFull":true}}'
+             echo "Skipping the remaining canary steps (${1:-prod})." ;;
+    abort)   kubectl -n "$(env_ns "${1:-prod}")" patch rollout web --subresource=status --type merge -p '{"status":{"abort":true}}'
              echo "Aborted: the canary is scaled away, stable keeps all traffic. Git still asks for the new version:"
              echo "fix forward or 'git revert' the release, then push." ;;
-    retry)   kubectl -n apps patch rollout web --subresource=status --type merge -p '{"status":{"abort":false}}'
+    retry)   kubectl -n "$(env_ns "${1:-prod}")" patch rollout web --subresource=status --type merge -p '{"status":{"abort":false}}'
              echo "Retrying the aborted release." ;;
     ui)  local d s=http; d="$(domain)"
          kubectl -n kube-system get secret lab-wildcard-tls >/dev/null 2>&1 && [[ -f .tls/domain && "$(cat .tls/domain)" == "$d" ]] && s=https
@@ -812,24 +864,28 @@ EOF
   Argo CD          $s://argocd.$d     user: admin
                    password: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
   Rollouts         $s://rollouts.$d   (canary steps, analysis, promote/abort)
-  web              $s://web.$d        (the GitOps-managed app)
+  web staging      $s://web-staging.$d
+  web prod         $s://web.$d        (the GitOps-managed app)
   GitHub Actions   ${GITOPS_REPO%.git}/actions
 EOF
          ;;
     down)
-      kubectl -n argocd delete application web --ignore-not-found --wait=true
+      kubectl -n argocd delete application web web-staging --ignore-not-found --wait=true
       helm uninstall argocd -n argocd 2>/dev/null || true
       helm uninstall argo-rollouts -n argo-rollouts 2>/dev/null || true
-      kubectl delete ns argocd argo-rollouts apps --ignore-not-found ;;
+      kubectl delete ns argocd argo-rollouts apps apps-staging --ignore-not-found ;;
     *) cat <<'EOF'
-./lab.sh cicd up                 install Argo CD + Argo Rollouts, register the 'web' app (gitops/apps/web on GitHub)
-./lab.sh cicd status | watch     Git revision, Argo CD sync/health, canary step, pods, analysis results
-./lab.sh cicd release <tag> [--buggy]   edit Git for a release (in Git: 6.16.0; try 6.17.0, or 6.15.0 as a downgrade); you commit + push
+./lab.sh cicd up                 install Argo CD + Argo Rollouts, register apps web-staging (gitops/envs/staging) and web (gitops/envs/prod)
+./lab.sh cicd status | watch     per environment: Git revision, Argo CD sync/health, canary step, pods, analysis results
+./lab.sh cicd release <tag> [--buggy]   new version into STAGING (in Git: 6.16.0; try 6.17.0, or 6.15.0 as a downgrade); you commit + push
+./lab.sh cicd promote-prod       copy what staging runs into prod; you open the PR (CI promotion gate + review = approval)
+./lab.sh cicd seal <env> K=V...  encrypt a secret for staging or prod (kubeseal) -> gitops/envs/<env>/web-secrets.sealed.yaml
+./lab.sh cicd seal-backup        back up the controller's private key to .lab-ssh/ (lose it = re-seal every secret)
 ./lab.sh cicd ci                 run the CI checks locally (same script as GitHub Actions)
 ./lab.sh cicd sync               make Argo CD read Git now
-./lab.sh cicd promote | abort | retry   manual canary controls (what the Rollouts dashboard buttons do)
+./lab.sh cicd promote | abort | retry [staging|prod]   manual canary controls (default prod; the Rollouts dashboard buttons)
 ./lab.sh cicd ui | down
-Flow: PR -> CI (render, kubeconform, policy) -> merge -> Argo CD sync -> canary 20% -> analysis -> 60% -> 100%
+Flow: release PR -> CI -> merge -> staging canary -> promote-prod PR -> CI gate + review -> merge -> prod canary
 EOF
   esac
 }
@@ -846,7 +902,9 @@ venv() {   # pinned Python tools (ci/requirements.txt); reinstalled when the fil
     $VENV/bin/pip install -q --disable-pip-version-check -r ci/requirements.txt && echo "$want" > $VENV/.req
   fi
 }
-ap() { local b="$PWD/$VENV/bin"; (cd ansible && ANSIBLE_CONFIG=ansible.cfg PATH="$b:$PATH" command "$@"); }   # command: skip the ansible() function
+ap() {   # the vault password file is lab-only and gitignored; CI never has it (and never needs it: lint and syntax check only)
+  local b="$PWD/$VENV/bin" v=""; [[ -f "$PWD/.lab-ssh/vault-pass" ]] && v="$PWD/.lab-ssh/vault-pass"
+  (cd ansible && { [[ -n $v ]] && export ANSIBLE_VAULT_PASSWORD_FILE="$v"; true; } && ANSIBLE_CONFIG=ansible.cfg PATH="$b:$PATH" command "$@"); }   # command: skip the ansible() function
 ansible_inventory() {   # current VM IPs from multipass (they change when VMs are recreated)
   mkdir -p ansible/inventory
   { echo "# GENERATED by ./lab.sh ansible setup from 'multipass list'. Not committed."
@@ -873,6 +931,16 @@ ansible() {
     check)  venv; ansible_inventory; ap ansible-playbook "${1:-site.yml}" --check --diff "${@:2}" ;;   # dry run: what would change
     apply)  venv; ansible_inventory; ap ansible-playbook "${1:-site.yml}" --diff "${@:2}" ;;
     gpu)    venv; ap ansible-playbook gpu-standard.yml "$@" ;;
+    rollout) venv; ap ansible-playbook bmc-rollout.yml "$@" ;;   # canary 1 -> 3 -> rest, stops on the first failure
+    vault-init)   # lab only: a random vault password (gitignored) and an encrypted BMC root password in Git
+      venv; mkdir -p .lab-ssh && chmod 700 .lab-ssh
+      [[ -f .lab-ssh/vault-pass ]] || { openssl rand -base64 32 > .lab-ssh/vault-pass; chmod 600 .lab-ssh/vault-pass; }
+      if [[ -f ansible/group_vars/gpu/vault.yml ]]; then echo "vault.yml exists. View: ./lab.sh ansible vault view   Change: ./lab.sh ansible vault edit"
+      else
+        printf 'vault_bmc_root_password: "%s"\n' "$(openssl rand -base64 24)" > ansible/group_vars/gpu/vault.yml
+        ap ansible-vault encrypt group_vars/gpu/vault.yml && head -1 ansible/group_vars/gpu/vault.yml
+      fi ;;
+    vault)  venv; ap ansible-vault "${1:-view}" group_vars/gpu/vault.yml ;;   # view | edit | rekey
     lint)   venv; ap ansible-playbook --syntax-check site.yml && ap ansible-lint ;;
     report) ls -t ansible/reports/run-*.md 2>/dev/null | head -1 | xargs cat ;;
     *) cat <<'EOF'
@@ -880,6 +948,10 @@ ansible() {
 ./lab.sh ansible check [playbook]  dry run with diff (default site.yml): what would change, nothing is changed
 ./lab.sh ansible apply [playbook]  apply it (base.yml, security.yml, monitoring.yml, gpu-standard.yml, or site.yml)
 ./lab.sh ansible gpu               GPU fleet (inventory rendered from NetBox) against the locked versions, via the simulator
+./lab.sh ansible rollout [args]    BMC standard across the GPU fleet: 1 node, then 3, then the rest; stops on any failure
+                                   (--tags precheck = audit only, --skip-tags drain, --limit h100-05)
+./lab.sh ansible vault-init        lab only: vault password in .lab-ssh/ + the encrypted BMC password (group_vars/gpu/vault.yml)
+./lab.sh ansible vault [view|edit|rekey]
 ./lab.sh ansible lint              syntax check + ansible-lint (production profile), as CI does
 ./lab.sh ansible report            timing of the last run (every task timed: ansible/reports/run-*.md)
 EOF

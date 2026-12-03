@@ -1,0 +1,26 @@
+# STAGING. Argo CD Application "web-staging" syncs this folder into namespace apps-staging.
+# Every release lands here first (`./lab.sh cicd release <tag>`). Only what ran clean here is promoted to prod.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apps-staging
+configurations:
+  - kustomizeconfig.yaml      # each overlay needs its own copy: kustomize won't load files from outside the folder
+resources:
+  - ../../apps/web/base
+images:
+  - name: ghcr.io/stefanprodan/podinfo
+    newTag: 6.16.0
+configMapGenerator:
+  - name: web-config
+    envs:
+      - config.env
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: web
+      app.kubernetes.io/environment: staging
+patches:
+  - target: { kind: Rollout, name: web }
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 2              # smaller, same canary steps: 20% of 2 = 1 canary pod
