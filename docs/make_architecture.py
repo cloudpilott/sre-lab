@@ -3,12 +3,12 @@
 
     python3 docs/make_architecture.py
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars \
-        --force-device-scale-factor=1.5 --window-size=1600,1470 --screenshot=docs/architecture.png "file://$PWD/docs/architecture.svg"
+        --force-device-scale-factor=1.5 --window-size=1600,1860 --screenshot=docs/architecture.png "file://$PWD/docs/architecture.svg"
 """
 import os
 from xml.sax.saxutils import escape
 
-W, H = 1600, 1470
+W, H = 1600, 1860
 FONT = "Helvetica Neue, Helvetica, Arial, sans-serif"
 MONO = "Menlo, SF Mono, Consolas, monospace"
 
@@ -21,6 +21,7 @@ C = dict(
     fault="#dc2626", data="#ea580c", read="#6b7280",
     plan="#0d9488", plan_bg="#f0fdfa",
     tool="#475569", tool_bg="#f1f5f9",
+    ci="#16a34a", ci_bg="#f0fdf4",
 )
 
 out = []
@@ -70,17 +71,17 @@ def layer(y, h, title):
 # --------------------------------------------------------------------------------------------------------------
 out.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, H, W, H))
 out.append("<defs>")
-for col in (C["real"], C["fault"], C["data"], C["read"], C["gpu"], C["plan"], C["tool"]):
+for col in (C["real"], C["fault"], C["data"], C["read"], C["gpu"], C["plan"], C["tool"], C["ci"]):
     out.append('<marker id="h-%s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
                '<path d="M0 0 L10 5 L0 10 z" fill="%s"/></marker>' % (col.strip("#"), col))
 out.append("</defs>")
 out.append('<rect width="100%" height="100%" fill="#ffffff"/>')
 text(20, 38, "Home SRE Lab", 24, "bold")
-text(205, 38, "k3s on a 16 GB Mac: simulated H100 + Ceph fleets, ATP, MAAS + Terraform, NetBox source of truth, Slurm, customer handover", 14, color=C["muted"])
+text(205, 38, "k3s on a 16 GB Mac: simulated H100 + Ceph fleets, MAAS + Terraform, NetBox, Ansible, ATP + IST, handover, GitOps CI/CD", 14, color=C["muted"])
 
 # ---- Layer 1: host ------------------------------------------------------------------------------------------
 layer(55, 175, "LAYER 1 — Host: MacBook Pro M2, 16 GB RAM (k3s VMs 11 GB + maas VM 4 GB: stop maas when idle)")
-box(40, 95, 200, 110, "Control & CLI", ["lab.sh (control script)", "kubectl · helm · k9s · k6", "atp.py · handover.py"],
+box(40, 95, 200, 110, "Control & CLI", ["lab.sh (control script)", "kubectl · helm · k9s · k6", "ansible-playbook · git · gh", "atp.py · ist.py · handover.py"],
     size=11.5, lh=15)
 box(300, 95, 220, 110, "Fault state (JSON files)", ["gpu · ceph · slurm · netbox", "/state.json: source of truth", "for metrics, shells and", "the Slurm / cabling views"],
     size=11.5, lh=15)
@@ -88,7 +89,7 @@ box(550, 95, 250, 110, "Fake node shells (on the Mac)",
     ["gpusim: nvidia-smi, dcgmi, ibstat,", "  hpl, nvbandwidth, gdsio, flint",
      "cephsim: ceph, rados, smartctl,", "  journalctl, chronyc, ip, ping"], size=11.5, lh=15)
 box(820, 95, 170, 110, "Terraform", ["terraform/maas", "network · zones", "pools · tags", "fleet from NetBox"], size=11.5, lh=15)
-box(1010, 95, 210, 110, "Browser", ["Grafana · Prometheus", "Alertmanager · MAAS UI", "via nip.io / :5240"])
+box(1010, 95, 210, 110, "Browser", ["Grafana · Prometheus", "Alertmanager · MAAS UI", "Argo CD · Rollouts dashboard", "via nip.io / :5240"])
 
 path([(240, 150), (298, 150)], C["fault"], dash=True, label="drill / fault\n/ clear", lx=269, ly=128, lanchor="middle")
 path([(520, 150), (548, 150)], C["read"])
@@ -98,7 +99,7 @@ layer(250, 100, "LAYER 2 — Virtualization: Multipass VMs on Apple Hypervisor.f
 # lab.sh -> Kubernetes API (drawn before cp1 so it disappears into it: the API server runs on cp1)
 path([(200, 205), (200, 403)], C["real"])
 path([(200, 366), (200, 366)], C["real"], head=False, label="kubectl → API: node status patches, cordon, pod restarts", lx=208, ly=368)
-box(40, 278, 250, 60, "cp1 · 2 vCPU / 4 GB", ["k3s server: API, control plane", "MAAS: Deployed, tag k3s"], size=11.5, lh=15)
+box(40, 278, 250, 60, "cp1 · 2 vCPU / 4 GB", ["k3s server · taint NoSchedule", "MAAS: Deployed, tag k3s"], size=11.5, lh=15)
 box(310, 278, 190, 60, "w1 · 2 vCPU / 3.5 GB", ["k3s agent", "MAAS: Deployed, tag k3s"], size=11.5, lh=15)
 box(520, 278, 190, 60, "w2 · 2 vCPU / 3.5 GB", ["k3s agent", "MAAS: Deployed, tag k3s"], size=11.5, lh=15)
 box(730, 278, 260, 60, "maas · 2 vCPU / 4 GB + swap", ["MAAS 3.7 region + rack (snap)", "PostgreSQL (maas-test-db)"], size=11.5, lh=15)
@@ -109,7 +110,7 @@ path([(905, 205), (905, 276)], C["plan"], label="MAAS API", lx=912, ly=262)
 path([(730, 330), (712, 330)], C["read"], dash=True)
 
 # ---- Layer 3: Kubernetes -----------------------------------------------------------------------------------
-layer(375, 255, "LAYER 3 — Kubernetes (k3s) workloads on cp1 / w1 / w2")
+layer(375, 255, "LAYER 3 — Kubernetes (k3s) workloads on w1 / w2 (cp1 tainted: control plane only)")
 # kube-system, chaos-mesh, demo column
 box(40, 405, 200, 92, "kube-system", ["API server (on cp1)", "KWOK controller:", "fakes 14 kubelets"])
 box(40, 505, 200, 50, "chaos-mesh", ["controller + daemons"])
@@ -225,7 +226,7 @@ box(780, 1078, 440, 138, "MAAS network plan (terraform/maas/network.tf)",
 path([(960, 338), (960, 345), (1249, 345), (1249, 1147), (1222, 1147)], C["plan"], dash=True)
 
 # ---- Layer 6: delivery tooling (runs on the Mac, no VM) -------------------------------------------------
-layer(1250, 200, "LAYER 6 — Delivery: source of truth, Slurm, customer handover (on the Mac)")
+layer(1250, 345, "LAYER 6 — Delivery: source of truth, build standard, acceptance, handover (on the Mac)")
 box(40, 1288, 262, 126, "NetBox source of truth",
     ["netbox/sot.json: racks, 14 servers,", "interfaces, MACs, IB GUIDs,", "106 cables, IPs, tenants",
      "validate · cabling check", "(LLDP, ibnetdiscover, Redfish)"], fill=C["tool_bg"], stroke=C["tool"], size=11.5, lh=16)
@@ -248,8 +249,48 @@ path([(600, 1288), (600, 1218)], C["plan"], dash=True, label="fleet → Terrafor
 path([(171, 1414), (171, 1432), (1085, 1432), (1085, 1416)], C["tool"], dash=True,
      label="tenant + cabling gates", lx=640, ly=1436, lanchor="middle")
 
+# second row: build standard and acceptance, in delivery order
+R2 = 1452
+box(40, R2, 262, 126, "Manufacturer L10 evidence",
+    ["./lab.sh gpu l10 check", "vendor burn-in pack per node:", "HPL · DCGM · NCCL · inventory",
+     "findings → RMA / RETEST / DATA", "before a node is accepted"], fill=C["tool_bg"], stroke=C["tool"], size=11.5, lh=16)
+box(326, R2, 310, 126, "BMC standard (bmc.py: Redfish + IPMI)",
+    ["BIOS: performance, C-states off,", "  SR-IOV, MMIO above 4 GB, PXE", "iDRAC: NTP, IPMI over LAN, password",
+     "audit → apply --dry-run → apply", "BIOS jobs · reboot · 13 drills"],
+    fill=C["gpu_bg"], stroke=C["gpu"], dash=True, size=11.5, lh=16, tsize=12.5)
+box(668, R2, 250, 126, "Ansible (VMs real, GPU fleet sim)",
+    ["site.yml: base · security ·", "  monitoring · gpu-standard", "bmc-rollout.yml: serial 1→3→rest,",
+     "  max_fail 0 · drain throttle 1", "Vault: BMC password encrypted"], fill=C["tool_bg"], stroke=C["tool"], size=11.5, lh=16, tsize=12.5)
+box(950, R2, 270, 126, "Integrated system test (IST)",
+    ["./lab.sh ist · 15 tests", "NetBox · L10 · BMC · NCCL via Slurm", "GDS · alerts routed · logs in Loki",
+     "HA: PDB · selfHeal · OSD host · GPU", "backup + restore of the k3s datastore"], fill=C["tool_bg"], stroke=C["tool"], size=11.5, lh=16)
+path([(302, R2 + 63), (324, R2 + 63)], C["tool"])
+path([(636, R2 + 63), (666, R2 + 63)], C["tool"])
+path([(918, R2 + 63), (948, R2 + 63)], C["tool"])
+path([(1190, R2), (1190, 1416)], C["tool"], label="IST passed", lx=1186, ly=1444, lanchor="end")
+
+# ---- Layer 7: CI/CD ---------------------------------------------------------------------------------------
+layer(1615, 225, "LAYER 7 — CI/CD: GitHub Actions checks, Argo CD (GitOps) deploys, Argo Rollouts canaries")
+R7 = 1655
+box(40, R7, 250, 130, "Git repo (GitHub)",
+    ["gitops/apps/web/base", "gitops/envs/staging ← release", "gitops/envs/prod ← promote PR",
+     "+ ansible/ · terraform/ · gpu/", "every change is a reviewed PR"], fill=C["ci_bg"], stroke=C["ci"], size=11.5, lh=16)
+box(320, R7, 300, 130, "GitHub Actions (never touches k3s)",
+    ["ci.yml: lint · render both envs ·", "  kubeconform · policy ·", "  promotion gate (prod ≤ staging)",
+     "image.yml: build · Trivy · SBOM", "  → GHCR · cosign sign + attest"], fill=C["ci_bg"], stroke=C["ci"], size=11.5, lh=16)
+box(650, R7, 270, 130, "Argo CD (in k3s, ns argocd)",
+    ["apps web-staging + web", "polls Git every 30 s (pull)", "automated · prune · selfHeal",
+     "Sealed Secrets: decrypted", "  in-cluster (kube-system)"], size=11.5, lh=16)
+box(950, R7, 270, 130, "Argo Rollouts canary",
+    ["apps-staging (2 pods) → apps (5)", "20% → 60% → 100%", "analysis: canary 5xx ≤ 5%",
+     "  from Prometheus (Layer 3)", "fails twice → abort, stable serves"], size=11.5, lh=16)
+path([(290, R7 + 45), (318, R7 + 45)], C["ci"])
+path([(920, R7 + 65), (948, R7 + 65)], C["real"])
+path([(785, R7 + 130), (785, R7 + 150), (165, R7 + 150), (165, R7 + 132)], C["ci"],
+     label="Argo CD pulls Git: nothing outside pushes into the cluster", lx=475, ly=R7 + 168, lanchor="middle")
+
 # ---- side panel --------------------------------------------------------------------------------------------
-rect(1260, 55, 320, 1395, "#ffffff", "#cbd5e1", r=10, sw=1.2)
+rect(1260, 55, 320, H - 75, "#ffffff", "#cbd5e1", r=10, sw=1.2)
 text(1278, 82, "Legend", 15, "bold")
 items = [("box", C["real_box"], C["real"], False, "Real infrastructure & workloads"),
          ("box", C["gpu_bg"], C["gpu"], True, "Simulated GPU fleet"),
@@ -257,12 +298,14 @@ items = [("box", C["real_box"], C["real"], False, "Real infrastructure & workloa
          ("box", C["stop_bg"], C["stop"], True, "Stopped / alternative VM"),
          ("box", C["plan_bg"], C["plan"], True, "Modelled in Terraform (plan only)"),
          ("box", C["tool_bg"], C["tool"], False, "Delivery tools + generated configs"),
+         ("box", C["ci_bg"], C["ci"], False, "GitHub: repo, CI, image registry"),
          ("arrow", C["fault"], None, True, "Fault injection path"),
          ("arrow", C["real"], None, False, "Telemetry & control"),
          ("arrow", C["data"], None, False, "Data (checkpoints)"),
          ("arrow", C["read"], None, False, "Reads / fakes / enrolls"),
          ("arrow", C["plan"], None, False, "Provisioning (MAAS API)"),
-         ("arrow", C["tool"], None, False, "Render / handover gates")]
+         ("arrow", C["tool"], None, False, "Render / handover gates"),
+         ("arrow", C["ci"], None, False, "Git / GitOps flow")]
 for i, (kind, a, b, dash, label) in enumerate(items):
     y = 100 + i * 26
     if kind == "box":
@@ -271,7 +314,7 @@ for i, (kind, a, b, dash, label) in enumerate(items):
         path([(1280, y + 9), (1310, y + 9)], a, dash=dash)
     text(1322, y + 14, label, 12.5)
 
-text(1278, 432, "Fault drills", 15, "bold")
+text(1278, 484, "Fault drills", 15, "bold")
 blocks = [("GPU (19 with IB)", ["Xid 79 / 94 / 95 / 64 / 31", "ECC storm · thermal · power brake", "NVLink → Xid 74 · PCIe replays",
                                 "FW drift · FM mismatch · PCIe x8", "GDS compat mode"]),
           ("InfiniBand", ["port down · flapping · symbol errors", "degraded width · congestion"]),
@@ -279,7 +322,7 @@ blocks = [("GPU (19 with IB)", ["Xid 79 / 94 / 95 / 64 / 31", "ECC storm · ther
                          "flags left set · inconsistent PG", "MTU mismatch"]),
           ("Slurm (6) · NetBox (4)", ["slurmd · MUNGE skew · gres.conf", "stuck CG · partition · reservation",
                                        "miscable · wrong port · dup IP · MAC"])]
-y = 458
+y = 510
 for title, lines in blocks:
     text(1278, y, title, 13, "bold", color=C["muted"])
     for l in lines:
@@ -311,6 +354,13 @@ rect(1278, y, 284, 86, "#f8fafc", "#cbd5e1", r=6)
 for i, l in enumerate(["./lab.sh netbox render", "./lab.sh netbox plan|apply", "./lab.sh slurm shell", "./lab.sh gpu handover"]):
     text(1290, y + 20 + i * 18, l, 12, mono=True)
 y += 112
+text(1278, y, "Build standard & CI/CD", 15, "bold")
+y += 18
+rect(1278, y, 284, 104, "#f8fafc", "#cbd5e1", r=6)
+for i, l in enumerate(["./lab.sh gpu l10 check", "./lab.sh ansible rollout", "./lab.sh ist",
+                       "./lab.sh cicd release 6.17.0", "./lab.sh cicd promote-prod"]):
+    text(1290, y + 20 + i * 18, l, 12, mono=True)
+y += 130
 text(1278, y, "github.com/cloudpilott/sre-lab", 12, color=C["faint"])
 
 for x, y, s in TITLES:
