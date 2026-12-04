@@ -7,7 +7,7 @@ standard, and a real MAAS controller driven by Terraform for bare-metal provisio
 source of truth that renders the MAAS fleet, switch and tenant-network configs, a simulated Slurm cluster on the GPU
 nodes, and a customer acceptance report that only goes out when every handover gate passes.
 
-![Architecture: Mac host, Multipass VMs (k3s + MAAS), k3s workloads, the simulated GPU and Ceph fleets, and the Dell fleet modelled in Terraform](docs/architecture.png)
+![Architecture: Mac host, Multipass VMs (k3s + MAAS), k3s workloads, the simulated GPU and Ceph fleets, the Dell fleet modelled in Terraform, delivery (NetBox, L10, BMC, Ansible, IST, handover) and GitOps CI/CD](docs/architecture.png)
 
 ```
 macOS (M2, 16 GB)
